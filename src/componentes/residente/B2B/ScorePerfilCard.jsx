@@ -18,7 +18,13 @@ const Barra = ({ score }) => (
 // restaurante = objeto completo de la API (slide activo) | null en slide TOTAL.
 // restaurantes = lista completa (para el resumen en TOTAL).
 // onAyuda / onAyudaGeo: abren el tooltip-modal del dashboard (mismo patrón que los demás "?")
-const ScorePerfilCard = ({ restaurante, restaurantes = [], onAyuda, onAyudaGeo }) => {
+const ScorePerfilCard = ({
+  restaurante,
+  restaurantes = [],
+  onAyuda,
+  onAyudaGeo,
+  claseCaja = "w-60 border border-gray-800 p-3 mb-6",
+}) => {
   const navigate = useNavigate();
   const [abierto, setAbierto] = useState(false);
 
@@ -53,7 +59,7 @@ const ScorePerfilCard = ({ restaurante, restaurantes = [], onAyuda, onAyudaGeo }
   if (!restaurante) {
     if (restaurantes.length < 2) return null;
     return (
-      <div className="w-60 border border-gray-800 p-3 mb-6">
+      <div className={claseCaja}>
         {EncabezadoGeo}
         <div className="flex items-center gap-2 mb-3">
           <p className="font-bold uppercase">Perfil de tus restaurantes</p>
@@ -86,7 +92,7 @@ const ScorePerfilCard = ({ restaurante, restaurantes = [], onAyuda, onAyudaGeo }
   const opcionalesFaltan = opcionales.filter((o) => !o.ok);
 
   return (
-    <div className="w-60 border border-gray-800 p-3 mb-6">
+    <div className={claseCaja}>
       {EncabezadoGeo}
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">

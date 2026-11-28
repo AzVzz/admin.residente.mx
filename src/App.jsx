@@ -1220,7 +1220,7 @@ function App() {
                 path="/dashboardb2b"
                 element={
                   <B2BRoute>
-                    <div className="min-w-[1080px] max-w-[1080px] mx-auto">
+                    <div className="min-w-[1080px] max-w-[1200px] mx-auto px-1">
                       <B2BDashboard />
                     </div>
                   </B2BRoute>
@@ -1232,7 +1232,7 @@ function App() {
                 path="/dashboardb2b/cliente/:userId"
                 element={
                   <SuperadminRoute>
-                    <div className="min-w-[1080px] max-w-[1080px] mx-auto">
+                    <div className="min-w-[1080px] max-w-[1200px] mx-auto px-1">
                       <B2BDashboardAdminView />
                     </div>
                   </SuperadminRoute>

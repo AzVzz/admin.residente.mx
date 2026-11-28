@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { imgApi, urlApi } from "../../api/url";
 import { useAuth } from "../../Context";
+import { ID_HUECO_BANNER_B2B } from "../../HeaderEscritorio";
 import CancelSubscriptionButton from "./CancelSubscriptionButton";
 import { cuponesGetStatsB2B } from "../../api/cuponesGet";
 import axios from "axios";
@@ -41,6 +42,58 @@ const _isB2bCacheValid = (map, key) => {
 // `viewAsUserId`: cuando un residente con es_superadmin entra a ver el dashboard
 // de un cliente B2B específico, el id se pasa por prop (vía ruta /admin-b2b/:userId).
 // Las llamadas a APIs filtran por ese usuario en lugar de por el del JWT.
+// Ganancias Totales con festejo: cuenta hacia arriba hasta el monto, brilla en
+// amarillo Residente y le salen destellos alrededor. Solo cuando hay ganancia.
+const ESTILOS_GANANCIA = `
+@keyframes ganancia-entrada { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.12); opacity: 1 } 80% { transform: scale(.96) } 100% { transform: scale(1) } }
+@keyframes ganancia-brillo { 0%,100% { text-shadow: 0 0 0 rgba(255,242,0,0) } 50% { text-shadow: 0 0 14px rgba(255,242,0,.85), 0 0 28px rgba(255,242,0,.45) } }
+@keyframes ganancia-destello { 0% { transform: translate(0,0) scale(0) rotate(0deg); opacity: 0 } 20% { opacity: 1 } 100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(180deg); opacity: 0 } }
+.ganancia-feliz { display: inline-block; animation: ganancia-entrada .9s cubic-bezier(.2,.9,.3,1.3) both, ganancia-brillo 2.4s ease-in-out 1s infinite; }
+.ganancia-destello { position: absolute; left: 50%; top: 50%; color: #fff200; font-size: 14px; line-height: 1; pointer-events: none; animation: ganancia-destello 2.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ganancia-feliz, .ganancia-destello { animation: none } .ganancia-destello { display: none } }
+`;
+const DESTELLOS = [
+  { dx: "-70px", dy: "-26px", delay: "0s" },
+  { dx: "68px", dy: "-30px", delay: ".4s" },
+  { dx: "-58px", dy: "24px", delay: ".8s" },
+  { dx: "74px", dy: "20px", delay: "1.2s" },
+  { dx: "0px", dy: "-38px", delay: "1.6s" },
+  { dx: "-20px", dy: "34px", delay: "2s" },
+];
+const GananciaFeliz = ({ monto, className = "" }) => {
+  const [valor, setValor] = useState(0);
+  useEffect(() => {
+    let raf;
+    const inicio = performance.now();
+    const dura = 1400;
+    const paso = (t) => {
+      const p = Math.min((t - inicio) / dura, 1);
+      setValor(Math.round(monto * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [monto]);
+  return (
+    <span className="relative inline-block">
+      <style>{ESTILOS_GANANCIA}</style>
+      {DESTELLOS.map((d, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="ganancia-destello"
+          style={{ "--dx": d.dx, "--dy": d.dy, animationDelay: d.delay }}
+        >
+          ✦
+        </span>
+      ))}
+      <span className={`ganancia-feliz ${className}`}>
+        ${valor.toLocaleString("es-MX", { maximumFractionDigits: 0 })}
+      </span>
+    </span>
+  );
+};
+
 const B2BDashboard = ({ viewAsUserId = null } = {}) => {
   const [showModal, setShowModal] = useState(false);
   const [openTooltip, setOpenTooltip] = useState(null);
@@ -213,6 +266,11 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
   // 📢 Estado para anuncios B2B
   const [anuncios, setAnuncios] = useState([]);
   const [loadingAnuncios, setLoadingAnuncios] = useState(true);
+  // Hueco del header de escritorio donde van los anuncios (en lugar del logo).
+  const [huecoBannerHeader, setHuecoBannerHeader] = useState(null);
+  useEffect(() => {
+    setHuecoBannerHeader(document.getElementById(ID_HUECO_BANNER_B2B));
+  }, []);
 
   // 👇 AGREGADO: URL de la API de tienda
   // En desarrollo usa el proxy de Vite, en producción usa la URL directa
@@ -1095,6 +1153,102 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
     }
   };
 
+  // Anuncios del Centro de mensajes B2B (se pintan en el header, ver abajo).
+  const centroMensajes = loadingAnuncios ? (
+    <p className="text-gray-500 text-sm">Cargando anuncios...</p>
+  ) : anuncios.length === 0 ? (
+    <p className="text-gray-400 text-sm">No hay anuncios por el momento.</p>
+  ) : (
+    <div className="space-y-3">
+      {anuncios.map((anuncio) => (
+        <div
+          key={anuncio.id}
+          className={`border p-4 ${
+            anuncio.tipo === "alerta" || anuncio.tipo === "promo"
+              ? "border-yellow-300 bg-yellow-50"
+              : "border-gray-300 bg-gray-50"
+          }`}
+        >
+          <h3 className="text-2xl font-bold text-black font-roman">
+            {anuncio.titulo}
+          </h3>
+          <p className="text-md text-gray-700 mt-1">{anuncio.contenido}</p>
+        </div>
+      ))}
+    </div>
+  );
+
+  // Tarjeta de Inversión / ROI en horizontal (3 secciones) para el header de
+  // escritorio, en lugar del logo de Residente. LIYPE no la lleva.
+  const mostrarROI = !esLiype && !ocultarRoiRestaurante(restaurante);
+  const pesos = (n) =>
+    `$${n.toLocaleString("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+  const ayudaROI = (clave) => (
+    <span
+      className="absolute left-full top-[-4px] ml-[10px] cursor-pointer text-[11.3px] bg-white text-black rounded-full w-[17.5px] h-[17.5px] flex items-center justify-center flex-shrink-0"
+      onClick={() => setOpenTooltip(openTooltip === clave ? null : clave)}
+    >
+      ?
+    </span>
+  );
+  // Rango de fechas en renglones cortos para la 2ª parte de la tarjeta.
+  // "16 DICIEMBRE 25": sin "de" y con el año a dos dígitos.
+  const fechaCorta = (d) =>
+    `${d.getDate()} ${d.toLocaleDateString("es-MX", { month: "long" })} ${String(d.getFullYear()).slice(-2)}`;
+  const renglonesFechaROI = fechaInscripcion
+    ? [`DEL ${fechaCorta(fechaInscripcion)}`, `AL ${fechaCorta(fechaActual)}`]
+    : [`AL ${fechaCorta(fechaActual)}`];
+  const tituloROI = "relative -top-1 text-[11px] font-bold leading-[1.05] tracking-wide uppercase mb-0.5";
+  const montoROI = "text-[32px] font-bold leading-none whitespace-nowrap";
+  const tarjetaROIHorizontal = (
+    <div className="bg-black/70 text-white text-center rounded px-2 pt-[26px] pb-[30px] overflow-hidden uppercase">
+      {/* 6 partes iguales: ROI | Fechas | Inversión | Retorno en conversión |
+          Retorno en fidelización | Ganancias */}
+      <div className="grid grid-cols-6">
+        <div className="flex flex-col items-center justify-center px-2 min-w-0">
+          <p className="text-[36px] font-bold leading-none">¿CÓMO<br />VAMOS?</p>
+        </div>
+        <div className="border-l border-white/25 flex flex-col items-center justify-center px-2 min-w-0 text-center text-[15px] font-roman leading-tight text-white/85">
+          <span className={`${tituloROI} !top-0 !text-[15px] !font-black text-white self-center`}>PERIODO</span>
+          {renglonesFechaROI.map((r) => (
+            <span key={r}>{r}</span>
+          ))}
+        </div>
+        <div className="border-l border-white/25 flex flex-col items-center justify-center px-2 min-w-0">
+          <span className={tituloROI}>MONTO TOTAL<br />INVERTIDO</span>
+          <p className={montoROI}>{pesos(inversionTotal)}</p>
+        </div>
+        <div className="border-l-[3px] border-white/60 flex flex-col items-center justify-center px-2 min-w-0">
+          <div className="relative inline-block">
+            <span className={`${tituloROI} block`}>RETORNO EN<br />CONVERSIÓN</span>
+            {ayudaROI("conversion")}
+          </div>
+          <p className={montoROI}>{pesos(conversionROI)}</p>
+        </div>
+        <div className="relative flex flex-col items-center justify-center px-2 min-w-0">
+          <span aria-hidden="true" className="absolute left-0 top-[calc(50%+18px)] -translate-x-1/2 -translate-y-1/2 text-[32px] font-light leading-none">+</span>
+          <div className="relative inline-block">
+            <span className={`${tituloROI} block`}>RETORNO EN<br />FIDELIZACIÓN</span>
+            {ayudaROI("fidelbench")}
+          </div>
+          <p className={montoROI}>{pesos(fidelizacionROI)}</p>
+        </div>
+        {/* Ganancias: nunca en rojo; si no es positiva se muestra $0 */}
+        <div className="relative flex flex-col items-center justify-center px-2 min-w-0">
+          <span aria-hidden="true" className="absolute left-0 top-[calc(50%+18px)] -translate-x-1/2 -translate-y-1/2 text-[32px] font-light leading-none">=</span>
+          <span className={tituloROI}>GANANCIAS<br />TOTALES</span>
+          {gananciaROI >= 1 ? (
+            <p className={montoROI}>
+              <GananciaFeliz monto={Math.round(gananciaROI)} />
+            </p>
+          ) : (
+            <p className={montoROI}>{pesos(Math.max(gananciaROI, 0))}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div>
       {/* Barra superior del usuario */}
@@ -1116,15 +1270,26 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
             </button>
           </span>
         )}
-        {!viewAsUserId && (
-          <button
-            onClick={handleLogout}
-            className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1 rounded transition-colors"
-          >
-            Cerrar Sesión
-          </button>
-        )}
+        {/* Cerrar Sesión: en celular aquí; en escritorio al final de la columna C. */}
+        {!viewAsUserId &&
+          (() => {
+            const boton = (
+              <button
+                onClick={handleLogout}
+                className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1 rounded transition-colors whitespace-nowrap"
+              >
+                Cerrar Sesión
+              </button>
+            );
+            // En escritorio va al final de la columna C (abajo).
+            return huecoBannerHeader ? null : boton;
+          })()}
       </div>
+      {/* Nombre del cliente: en escritorio va en el header, en lugar del logo de
+          Residente (hueco de HeaderEscritorio). Si no hay hueco (celular), aquí. */}
+      {(() => {
+        const bloqueNombre = (
+          <>
       {/* Logo Club Residente + Nombre del restaurante centrado.
           Cuando hay 2+ restaurantes, el header funciona como switcher
           (flechas + dots) que controla TODO el dashboard. */}
@@ -1133,11 +1298,11 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
         (b2bUser?.micrositio_url &&
           restaurantes.length === 0 &&
           b2bUser?.nombre_responsable_restaurante)) && (
-        <div className="w-full flex flex-col justify-center items-center py-0.5 mb-6">
+        <div className="w-full flex flex-col justify-center items-center py-0.5">
           <img
             src="https://residente.mx/fotos/fotos-estaticas/CLUB%20RESIDENTE-FACIL.png"
             alt="Club Residente Facil"
-            className="h-12 w-auto object-contain mb-0"
+            className="h-[41px] w-auto object-contain mb-0"
           />
           {tieneTotal ? (
             <div className="w-full flex items-center justify-center gap-4">
@@ -1150,7 +1315,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               >
                 &#8249;
               </button>
-              <h1 className="text-[80px] font-bold text-black text-center leading-[1] truncate max-w-[70%]">
+              <h1 className="text-[79px] font-bold uppercase tracking-[-0.03em] text-black text-center leading-[1] truncate max-w-[70%]">
                 {restauranteActivo
                   ? restauranteActivo.nombre_restaurante
                   : "Tus Restaurantes"}
@@ -1168,7 +1333,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               </button>
             </div>
           ) : (
-            <h1 className="text-[80px] font-bold text-black text-center leading-[1]">
+            <h1 className="text-[79px] font-bold uppercase tracking-[-0.03em] text-black text-center leading-[1]">
               {restaurante?.nombre_restaurante ||
                 b2bUser?.nombre_responsable_restaurante}
             </h1>
@@ -1203,46 +1368,18 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               })}
             </div>
           )}
-          <p className="text-sm text-black">
-            {fechaActual.toLocaleDateString("es-MX", {
-              weekday: "long",
-              year: "numeric",
-              month: "long",
-              day: "numeric",
-            })}
-          </p>
         </div>
       )}
-      {/* Centro de mensajes B2B */}
-      <div className="w-full mt-4 px-3 mb-8">
-        {loadingAnuncios ? (
-          <p className="text-gray-500 text-sm">Cargando anuncios...</p>
-        ) : anuncios.length === 0 ? (
-          <p className="text-gray-400 text-sm">
-            No hay anuncios por el momento.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {anuncios.map((anuncio) => (
-              <div
-                key={anuncio.id}
-                className={`border p-4 ${
-                  anuncio.tipo === "alerta" || anuncio.tipo === "promo"
-                    ? "border-yellow-300 bg-yellow-50"
-                    : "border-gray-300 bg-gray-50"
-                }`}
-              >
-                <h3 className="text-2xl font-bold text-black font-roman">
-                  {anuncio.titulo}
-                </h3>
-                <p className="text-md text-gray-700 mt-1">
-                  {anuncio.contenido}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+          </>
+        );
+        return huecoBannerHeader ? createPortal(bloqueNombre, huecoBannerHeader) : bloqueNombre;
+      })()}
+      {/* Tarjeta negra de Inversión/ROI, debajo del nombre (escritorio). */}
+      {huecoBannerHeader && mostrarROI && <div className="relative z-[41] -mx-1 -mt-[28px] mb-4">{tarjetaROIHorizontal}</div>}
+      {!huecoBannerHeader && <div className="w-full mt-4 px-3 mb-8">{centroMensajes}</div>}
+      {/* Título entre la tarjeta ROI y las 3 columnas */}
+      <h2 className="text-center text-[48px] font-bold uppercase leading-none mt-[31px] mb-0">FORTALECE TU MARCA</h2>
+      <p className="text-center text-[16px] font-bold uppercase leading-snug mb-8">El A, B, C para aumentar el prestigio de tu marca, fortalecer tu negocio y aumentar tus ganancias</p>
       {/* Grid de 3 columnas */}
       <div className="w-full grid grid-cols-3 mb-10 relative items-stretch">
         {/* Línea divisoria izquierda - empieza más abajo */}
@@ -1251,15 +1388,52 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
         <div className="absolute left-[66.666%] top-[7.5em] w-[1px] h-[calc(100%-8rem)] bg-gray-600"></div>
 
         {/* Columna azul */}
-        <div className="flex flex-col p-3 min-h-0">
-          <div className="border-b-[7px] border-black pb-0.5 mb-[8px] w-fit">
-            <p className="text-[35px] text-left leading-none">
-              Crea tus
-              <br />
-              Contenidos
-            </p>
+        <div className="flex flex-col p-3 -ml-[16px] min-h-0">
+          <div className="w-[360px]">
+          <div className="border-b-[4px] border-black pb-0.5 mb-[18px] w-[360px]">
+            <p className="text-[26px] text-left leading-none uppercase whitespace-nowrap">A. CONTROLA TU HISTORIA<img src={`${imgApi}fotos/fotos-estaticas/dashboard/LOGO-R-RESIDENTE-NEGRO-1784051489505.webp`} alt="R Residente" className="ml-2.5 inline-block h-[18px] w-[18px] align-middle -translate-y-[2px] object-contain" /></p>
           </div>
 
+          {/* Acciones principales: texto arriba y el botón abajo */}
+          <div className="flex flex-col gap-6 mt-3 mb-6 items-stretch w-[275px]">
+            <div className="flex flex-col items-stretch">
+              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">1</span>ACTUALIZA FÁCIL TU</p>
+              <button type="button" onClick={b2bUser?.micrositio_url ? handleVer : restaurante ? handleEditar : () => navigate("/formulario")} className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-full">
+                PÁGINA WEB
+              </button>
+            </div>
+            <div className="flex flex-col items-stretch">
+              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">2</span>COMPARTE TUS</p>
+              <button type="button" onClick={() => navigate("/centro-de-noticias")} className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-full">
+                NOTICIAS
+              </button>
+            </div>
+            <div className="flex flex-col items-stretch">
+              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">3</span>MÁNDANOS TU</p>
+              <button type="button" onClick={() => navigate("/centro-de-entrevistas")} className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-full">
+                ENTREVISTA
+              </button>
+            </div>
+            <div className="flex flex-col items-stretch">
+              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">4</span>PUBLICA TUS</p>
+              <button type="button" onClick={handleCupones} className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-full">
+                DESCUENTOS
+              </button>
+            </div>
+            {/* 5. Controla la IA: encabezado como botón y la tarjeta GEO pegada abajo */}
+            <div className="flex flex-col items-stretch">
+              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">5</span>CONTROLA LA IA</p>
+              <div className="bg-black text-white text-[30px] font-bold px-3 py-1 shadow-[0_4px_14px_rgba(0,0,0,0.4)] rounded-t text-center">SEARCH RANK</div>
+              <ScorePerfilCard
+                restaurante={restauranteActivo}
+                restaurantes={restaurantes}
+                onAyuda={() => setOpenTooltip("score-perfil")}
+                onAyudaGeo={() => setOpenTooltip("geo-info")}
+                claseCaja="w-full border-2 border-t-0 border-black rounded-b p-3"
+              />
+            </div>
+          </div>
+          </div>
           {loadingRestaurante ? (
             <div className="text-center py-2">Cargando restaurante...</div>
           ) : restaurante || b2bUser?.micrositio_url ? (
@@ -1275,22 +1449,6 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
 
           {/* Botones alineados a la izquierda en columna */}
           <div className="flex flex-col gap-2 mt-3 items-start">
-            <button
-              onClick={
-                b2bUser?.micrositio_url
-                  ? handleVer
-                  : restaurante
-                    ? handleEditar
-                    : () => navigate("/formulario")
-              }
-              className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-60"
-            >
-              {b2bUser?.micrositio_url
-                ? "VER MICROSITIO"
-                : restaurante
-                  ? "MICROSITIO"
-                  : "CREAR SITIO"}
-            </button>
 
             {b2bUser?.suscripcion_extra && (
               <button
@@ -1305,6 +1463,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               </button>
             )}
 
+
             <video
               src="https://residente.mx/fotos/videos/BIENVENIDOCLUBRESIDENTE.mp4"
               controls
@@ -1313,19 +1472,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               className="w-60 aspect-[4/3] bg-black mb-6"
             />
 
-            {/* Completitud del perfil del restaurante activo (o resumen en TOTAL) */}
-            <ScorePerfilCard
-              restaurante={restauranteActivo}
-              restaurantes={restaurantes}
-              onAyuda={() => setOpenTooltip("score-perfil")}
-              onAyudaGeo={() => setOpenTooltip("geo-info")}
-            />
-            <button
-              onClick={handleCupones}
-              className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-60"
-            >
-              DESCUENTOS
-            </button>
+
 
             <video
               src="https://residente.mx/fotos/videos/SACARPROVECHO.mp4"
@@ -1336,7 +1483,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
             />
 
             {/* LIYPE no tiene inversión/ticket de restaurante: ocultar tarjeta ROI. */}
-            {!esLiype && !ocultarRoiRestaurante(restaurante) && (
+            {!huecoBannerHeader && mostrarROI && (
             <div className="bg-black text-white text-center rounded w-60 px-3 py-3 mb-4">
               {/* Rango de fechas: desde la inscripción hasta hoy (hoy se actualiza solo) */}
               <p className="text-[13px] font-roman text-white/85 leading-tight mb-3">
@@ -1483,19 +1630,11 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
         </div>
         {/* Columna verde - Estadísticas */}
         <div className="flex flex-col p-3">
-          <div className="border-b-[7px] border-black pb-0.5 mb-[17px] w-fit">
-            <p className="text-[35px] text-left leading-none">
-              Checa tus
-              <br />
-              Resultados
-            </p>
+          <div className="border-b-[4px] border-black pb-0.5 mb-[27px] w-[360px]">
+            <p className="text-[26px] text-left leading-none uppercase whitespace-nowrap">B. CONOCE TU PÚBLICO<img src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/google-analytics%20logo%20negro.png" alt="Google Analytics" className="ml-2.5 inline-block h-[18px] w-auto align-middle -translate-y-[2px] object-contain" /></p>
           </div>
           <div className="flex flex-col">
             {/* 🆕 Datos de Google Analytics */}
-            <img
-              src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/google-analytics%20logo%20negro.png"
-              className="w-25 h-full object-contain mb-6"
-            />
             {!loadingAnalytics && analytics && (
               <>
                 <div className="mb-2">
@@ -1907,159 +2046,49 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
           </div>
         </div>
         {/* Columna roja */}
-        <div className="p-3">
+        <div className="p-3 flex flex-col">
           <div className="flex flex-col">
-            {/* Parte de arriba: título + lista */}
-            <div>
-              <div className="border-b-[7px] border-black pb-0.5 mb-[14px] w-fit">
-                <p className="text-[35px] text-left leading-none">
-                  Aprovecha tus
-                  <br />
-                  Beneficios
-                </p>
-              </div>
-              <ol className="list-none pl-0 space-y-2">
-                <img
-                  src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/stripe%20tarjetas.png"
-                  className="w-38 h-full object-contain"
-                />
-                {productos.map((producto, index) => (
-                  <li
-                    key={producto.id}
-                    className="select-none flex flex-col gap-1"
-                  >
-                    <div>
-                      <p className="text-xl leading-tight font-bold ">
-                        {index + 1}. {producto.titulo}
-                      </p>
-                      <p className="text-sm text-black uppercase">
-                        {producto.descripcion}
-                      </p>
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {producto.precio_original &&
-                          Number(producto.precio_original) > 0 ? (
-                            <>
-                              <span className="text-sm text-black">
-                                <span className="mx-0.5">De</span>{" "}
-                                <span className=" text-black">
-                                  $
-                                  {Number(
-                                    producto.precio_original,
-                                  ).toLocaleString("es-MX")}
-                                </span>{" "}
-                                <span className="mx-0.5">a</span>{" "}
-                                <span className="font-bold text-black">
-                                  $
-                                  {Number(
-                                    producto.precio_descuento ||
-                                      producto.monto ||
-                                      0,
-                                  ).toLocaleString("es-MX")}
-                                </span>
-                              </span>
-                            </>
-                          ) : (
-                            <span className="text-sm text-black font-bold">
-                              $
-                              {Number(
-                                producto.precio_descuento ||
-                                  producto.monto ||
-                                  0,
-                              ).toLocaleString("es-MX")}
-                            </span>
-                          )}
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={!!seleccionados[producto.id]}
-                          onChange={() => handleToggleProducto(producto.id)}
-                          className="w-4 h-4 cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+            <div className="border-b-[4px] border-black pb-0.5 mb-[24px] w-[360px]">
+            <p className="text-[26px] text-left leading-none uppercase whitespace-nowrap">C. DOMINA EL NEGOCIO<img src={`${imgApi}fotos/fotos-estaticas/residente-logos/negros/b2b.webp`} alt="Residente B2B" className="ml-2.5 inline-block h-[15px] w-auto align-middle -translate-y-[2px] object-contain" /></p>
             </div>
-
-            {/* Parte de abajo: total + botón */}
-            <div className="mt-auto flex flex-col gap-2">
-              <div className="flex gap-1">
-                <p>Total:</p>
-                <p className="font-roman">
-                  $
-                  {total.toLocaleString("es-MX", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </p>
-              </div>
-              <p className="text-sm text-black">
-                El total es el costo de los beneficios seleccionados.
+            {/* Etiqueta Restaurantera: mismo banner que la barra lateral de /b2b */}
+            <a
+              href="https://residente.mx/admin/B2C"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block w-[360px] overflow-hidden bg-white p-1.5 shadow-md hover:shadow-lg hover:opacity-95 transition-all"
+              aria-label="Cultura Restaurantera"
+            >
+              <img
+                src="https://residente.mx/fotos/fotos-estaticas/banners/Etiqueta%20restaurantera%20%281%29.png"
+                alt="Cultura Restaurantera - Etiqueta restaurantera"
+                className="w-full h-auto object-contain"
+                loading="lazy"
+              />
+            </a>
+            {/* 8 fuerzas: por ahora solo visual (sin liga) */}
+            <div className="mt-4 flex w-[360px] items-center gap-4 bg-white px-5 py-4 shadow-md">
+              <span className="text-[110px] font-black leading-[0.8] text-black">8</span>
+              <p className="text-[24px] font-black uppercase leading-[0.95] tracking-tight text-black">
+                Fuerzas que están cambiando la industria restaurantera
               </p>
-              {/* 👇 BOTÓN ACTUALIZADO CON LA FUNCIÓN handleIrAPagar */}
-              <button
-                onClick={handleIrAPagar}
-                className="bg-[#fff200] hover:bg-[#fff200] text-black text-sm font-bold px-3 py-1 rounded transition-colors cursor-pointer"
-              >
-                Ir a pagar
-              </button>
-
-              {beneficiosMembresia.length > 0 && (
-                <div className="mb-7 mt-1">
-                  <div className="mb-2">
-                    <h1 className="text-black font-bold">
-                      <span className="block text-[30px] leading-none">
-                        Bonificaciones
-                      </span>
-                      <span className="block text-sm leading-tight">
-                        incluidos en tu membresía:
-                      </span>
-                      {fechaVigenciaBeneficios && (
-                        <span className="block text-[11px] text-gray-700 leading-tight mt-0.5">
-                          Vigentes hasta:{" "}
-                          <span className="font-semibold">
-                            {fechaVigenciaBeneficios}
-                          </span>
-                        </span>
-                      )}
-                    </h1>
-                  </div>
-                  <ul className="mt-1 space-y-1">
-                    {beneficiosMembresia.map((beneficio) => (
-                      <li
-                        key={beneficio.key}
-                        onClick={() => handleReclamarBeneficio(beneficio)}
-                        className="flex items-start justify-between gap-3 text-sm text-black rounded-lg px-2 py-1 cursor-pointer transition-colors hover:bg-gray-100"
-                      >
-                        <div className="flex items-start gap-2">
-                          <span className="mt-[3px] h-2 w-2 rounded-full bg-black flex-shrink-0" />
-                          <span>
-                            <span className="font-bold">{beneficio.label}</span>
-                            {beneficio.descripcion && (
-                              <span className="text-gray-600 text-[11px] block leading-tight">
-                                {beneficio.descripcion}
-                              </span>
-                            )}
-                          </span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* 🆕 Mensaje de pago realizado */}
-              {pagoRealizado && (
-                <div className="text-green-600 font-bold text-sm text-center animate-pulse">
-                  ✓ Pago realizado
-                </div>
-              )}
             </div>
           </div>
+          {huecoBannerHeader && !viewAsUserId && (
+            <button
+              onClick={handleLogout}
+              className="mt-auto self-center bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1 rounded transition-colors whitespace-nowrap"
+            >
+              Cerrar Sesión
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Con la tarjeta ROI en el header, los anuncios van hasta abajo, a lo ancho. */}
+      {huecoBannerHeader && (
+        <div className="w-full px-3 mb-10">{centroMensajes}</div>
+      )}
 
       {/* Modal para cupon ampliado */}
       {showModal && (

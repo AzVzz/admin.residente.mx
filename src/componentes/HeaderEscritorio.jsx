@@ -12,6 +12,11 @@ import {
   quitarSufijoNL,
 } from "./headerMenuData";
 
+// Hueco del header donde el Dashboard B2B pinta su banner de anuncios.
+export const ID_HUECO_BANNER_B2B = "hueco-banner-dashboard-b2b";
+// Hueco arriba de la lupa donde el Dashboard B2B pinta su botón de Cerrar Sesión.
+export const ID_HUECO_SESION_B2B = "hueco-sesion-dashboard-b2b";
+
 // Header de escritorio nuevo: es el mismo diseño que el de astro.residente.mx
 // (src/sections/Header.astro). El móvil sigue en Header.jsx.
 
@@ -404,6 +409,8 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [fijo, setFijo] = useState(false);
   const [altoReservado, setAltoReservado] = useState(0);
+  const enDashboardB2B =
+    location.pathname === "/dashboardb2b" || location.pathname.startsWith("/dashboardb2b/");
 
   const barraRef = useRef(null);
   const panelRef = useRef(null);
@@ -482,7 +489,7 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
   }, []);
 
   const botonMenu = (
-    <div ref={panelRef} className="absolute left-0 top-[48px] z-50 flex items-center gap-2">
+    <div ref={panelRef} className={`absolute left-0 ${enDashboardB2B && !fijo ? "top-[9px]" : "top-[48px]"} z-50 flex items-center gap-2`}>
       <button
         type="button"
         onClick={() => setMenuAbierto((v) => !v)}
@@ -506,7 +513,7 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
     <header className={`relative z-40 hidden w-full sm:block ${oscuro ? "bg-[#080808]" : ""}`}>
       <div className="mx-auto w-full max-w-[1200px]">
         {location.pathname !== "/dashboard" && banner}
-        {location.pathname !== "/dashboard" && <FranjaMarcas />}
+        {location.pathname !== "/dashboard" && !enDashboardB2B && <FranjaMarcas />}
 
         {fijo && <div aria-hidden="true" style={{ height: altoReservado }} />}
 
@@ -521,7 +528,7 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
           }
         >
           <div className={`relative w-full ${fijo ? "mx-auto max-w-[1200px]" : ""}`}>
-            {!fijo && (
+            {!fijo && !enDashboardB2B && (
               <div className={`absolute left-0 top-[76px] z-50 flex h-5 items-center text-left font-roman uppercase tracking-widest ${oscuro ? "text-white" : "text-black"}`}>
                 <a
                   className={`inline-flex w-fit items-center gap-1 text-[9px] uppercase leading-[1] ${oscuro ? "text-white" : "text-black"}`}
@@ -532,7 +539,16 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
               </div>
             )}
 
-            <div className={`grid grid-cols-1 pb-1 ${fijo && !oscuro ? "bg-[#fff200]" : ""}`}>
+            {/* Dashboard B2B: en lugar del logo va el banner de anuncios. El
+                dashboard lo pinta aquí con un portal (ver B2BDashboard.jsx). */}
+            {enDashboardB2B && (
+              <div
+                id={ID_HUECO_BANNER_B2B}
+                className={fijo ? "hidden" : "min-h-[110px] -mb-[3px] pl-[110px] pr-[180px]"}
+              />
+            )}
+
+            <div className={`grid grid-cols-1 pb-1 ${fijo && !oscuro ? "bg-[#fff200]" : ""} ${enDashboardB2B && !fijo ? "hidden" : ""}`}>
               <div className="flex flex-col items-center gap-2">
                 <div className="relative flex items-start justify-center">
                   <a href="https://residente.mx" className="flex" aria-label="Ir a inicio" title="Ir a inicio">
@@ -551,7 +567,7 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
               </div>
             </div>
 
-            {!fijo && (
+            {!fijo && !enDashboardB2B && (
               <span className="relative isolate z-0 mx-auto mt-1 block w-122 px-2 font-roman text-[10px] uppercase leading-none tracking-widest text-black">
                 <svg
                   aria-hidden="true"
@@ -565,8 +581,15 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
               </span>
             )}
 
-            <div className="absolute right-0 top-[48px] z-50 flex flex-col items-end">
-              <BuscadorLupa claro={oscuro} />
+            <div className={`absolute right-0 ${enDashboardB2B && !fijo ? "top-[6px]" : "top-[48px]"} z-50 flex flex-col items-end`}>
+              {/* Dashboard B2B: aquí pinta su botón de Cerrar Sesión (portal). */}
+              {enDashboardB2B && (
+                <div
+                  id={ID_HUECO_SESION_B2B}
+                  className={fijo ? "hidden" : "absolute bottom-full right-0 mb-2"}
+                />
+              )}
+              {!enDashboardB2B && <BuscadorLupa claro={oscuro} />}
               <div className="mt-1 flex items-center font-sans normal-case leading-normal tracking-normal">
                 {perfil}
               </div>
