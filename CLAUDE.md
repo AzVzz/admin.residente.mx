@@ -193,3 +193,7 @@ npm run lint
 - Estrategias: CacheFirst (assets), StaleWhileRevalidate (imágenes), NetworkFirst (API).
 - `.htaccess` en `public/` hace SPA fallback en Apache, excluyendo `.js/.css/.png/...` del redirect.
 - Comparte dominio con el sitio Astro público.
+
+## Videos, paquetes de pago y tienda
+
+Dashboard de videos/paquetes (grupos, "+ Nuevo grupo" siempre arriba, orden, precios con contraseña). Contexto completo en `react.residente.mx-prueba/docs/videos-tienda-paquetes.md` (sección 3 = admin). Léelo antes de tocar `VideosDashboard.jsx`, `GrupoVideosBanda.jsx`, `PaquetesVideos.jsx` o las APIs `videoGruposApi`/`videoPaquetesApi`.
