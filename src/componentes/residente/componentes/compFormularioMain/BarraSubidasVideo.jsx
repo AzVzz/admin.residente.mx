@@ -6,6 +6,7 @@ import { useEstimacionSubida } from "./useEstimacionSubida";
 import { formatearMB, formatearTiempo, rutaSeguimiento } from "./formatoSubida";
 
 const CADA_CUANTO_MS = 3000;
+const CADA_CUANTO_SIN_ACTIVIDAD_MS = 30000;
 const LLAVE_CERRADAS = "videos_subidas_cerradas";
 
 const leerCerradas = () => {
@@ -146,14 +147,23 @@ const BarraSubidasVideo = ({ onVideoListo }) => {
   const onListoRef = useRef(onVideoListo);
   onListoRef.current = onVideoListo;
 
-  // Pregunta al servidor cada pocos segundos qué está procesando.
+  // Pregunta al servidor qué está procesando: rápido mientras hay algo en curso,
+  // lento cuando no hay nada, y en pausa si la pestaña está oculta.
+  const hayActividad = useRef(false);
+  hayActividad.current =
+    locales.some((s) => s.estado !== "listo") || servidor.some((j) => j.estado === "procesando");
+
   useEffect(() => {
     let vivo = true;
     let timer;
     const consultar = async () => {
-      const jobs = await obtenerSubidasActivas();
-      if (vivo) setServidor(jobs);
-      if (vivo) timer = setTimeout(consultar, CADA_CUANTO_MS);
+      if (!document.hidden) {
+        const jobs = await obtenerSubidasActivas();
+        if (vivo) setServidor(jobs);
+      }
+      if (vivo) {
+        timer = setTimeout(consultar, hayActividad.current ? CADA_CUANTO_MS : CADA_CUANTO_SIN_ACTIVIDAD_MS);
+      }
     };
     consultar();
     return () => {
