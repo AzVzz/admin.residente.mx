@@ -411,6 +411,22 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
   const topNaturalRef = useRef(0);
   const altoNaturalRef = useRef(0);
 
+  // En el dashboard de videos el header NO se queda fijo al hacer scroll.
+  const sinFijo =
+    location.pathname === "/videosDashboard" ||
+    (location.pathname === "/dashboard" &&
+      new URLSearchParams(location.search).get("vista") === "videos");
+  const sinFijoRef = useRef(sinFijo);
+  sinFijoRef.current = sinFijo;
+
+  // Si ya estaba fijo y se entra a una pantalla sin barra fija, se suelta.
+  useEffect(() => {
+    if (sinFijo && fijoRef.current) {
+      fijoRef.current = false;
+      setFijo(false);
+    }
+  }, [sinFijo]);
+
   // El menú se cierra al cambiar de página.
   useEffect(() => setMenuAbierto(false), [location.pathname]);
 
@@ -439,6 +455,7 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
       altoNaturalRef.current = r.height;
     };
     const alScroll = () => {
+      if (sinFijoRef.current) return;
       const y = window.scrollY;
       if (!fijoRef.current && y > topNaturalRef.current) {
         fijoRef.current = true;

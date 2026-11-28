@@ -16,6 +16,27 @@ import {
   toggleVideoEstadoInteligente,
 } from "../../../api/videosApi";
 import BarraSubidasVideo from "./BarraSubidasVideo";
+import PaquetesVideos from "./PaquetesVideos";
+import GrupoVideosBanda from "./GrupoVideosBanda";
+import GrupoNuevoTarjeta from "./GrupoNuevoTarjeta";
+import { createPortal } from "react-dom";
+import GrupoVideosModal from "./GrupoVideosModal";
+import { paquetesAdminGet } from "../../../api/videoPaquetesApi";
+import {
+  PrecioGrupo,
+  VentanaClavePrecios,
+  paqueteDeGrupo,
+  useClavePrecios,
+} from "./PreciosVentanas";
+import {
+  gruposAdminGet,
+  grupoCrear,
+  grupoEditar,
+  grupoEliminar,
+  gruposOrdenar,
+  gruposVideosOrdenar,
+} from "../../../api/videoGruposApi";
+import SubidaPorTanda from "./SubidaPorTanda";
 
 const etiquetaTitulo = (video) => {
   if (video.titulo?.trim()) return video.titulo.trim();
@@ -79,6 +100,11 @@ const VideoCard = ({
           {video.revista_digital && (
             <span className="inline-flex px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-amber-500 text-black">
               Revista
+            </span>
+          )}
+          {video.privado && (
+            <span className="inline-flex px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-emerald-700 text-white">
+              Paquete
             </span>
           )}
         </div>
@@ -147,7 +173,7 @@ const VideoCard = ({
 };
 
 const VideosDashboard = () => {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [videos, setVideos] = useState([]);
@@ -156,6 +182,22 @@ const VideosDashboard = () => {
   const [mensajeExito, setMensajeExito] = useState(null);
   const [confirmarEliminar, setConfirmarEliminar] = useState(null);
   const [videoCambiando, setVideoCambiando] = useState(null);
+  const [pestana, setPestana] = useState("videos"); // videos | paquetes
+  const [tandaAbierta, setTandaAbierta] = useState(false);
+  const [subidaGrupo, setSubidaGrupo] = useState(null); // { id, titulo } del grupo que recibe videos nuevos
+  const [tandaIds, setTandaIds] = useState([]); // uploadIds de la última tanda
+  const [paquetes, setPaquetes] = useState([]);
+  const [gruposApi, setGruposApi] = useState(null); // null = no se pudo cargar
+  const [errorGrupos, setErrorGrupos] = useState(null);
+  // Grupo recién creado: entra abriendo su altura y empuja a los demás hacia abajo.
+  const [grupoEntrando, setGrupoEntrando] = useState(null);
+  const [entradaAbierta, setEntradaAbierta] = useState(false);
+  const [grupoForm, setGrupoForm] = useState(undefined); // undefined cerrado, null nuevo, objeto editar
+  const [grupoPorEliminar, setGrupoPorEliminar] = useState(null);
+  const [dragId, setDragId] = useState(null);
+  const [overId, setOverId] = useState(null);
+  const { claveLista, setClaveLista } = useClavePrecios();
+  const [ventanaClave, setVentanaClave] = useState(false);
 
   const limpiarMensajes = () => {
     setTimeout(() => {
@@ -178,6 +220,33 @@ const VideosDashboard = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Los paquetes arman las bandas de grupo; si no hay permiso, simplemente no se muestran.
+  const cargarPaquetes = async () => {
+    try {
+      setPaquetes(await paquetesAdminGet(token));
+    } catch {
+      setPaquetes([]);
+    }
+  };
+
+  const cargarGrupos = async () => {
+    try {
+      setGruposApi(await gruposAdminGet(token));
+      setErrorGrupos(null);
+    } catch (err) {
+      setGruposApi(null);
+      setErrorGrupos(err.message || "No se pudieron cargar los grupos");
+    }
+  };
+
+  useEffect(() => {
+    if (pestana === "videos") {
+      cargarPaquetes();
+      cargarGrupos();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pestana]);
+
   // silencioso: refresca la lista sin tapar la pantalla con el "Cargando…"
   const cargarVideos = async ({ silencioso = false } = {}) => {
     try {
@@ -194,7 +263,7 @@ const VideosDashboard = () => {
 
   // La barra avisa cuando termina una subida: se actualiza la lista sola.
   const alTerminarSubida = async (titulo) => {
-    await cargarVideos({ silencioso: true });
+    await Promise.all([cargarVideos({ silencioso: true }), cargarGrupos()]);
     setMensajeExito(titulo ? `«${titulo}» ya está en el dashboard` : "Un video nuevo ya está en el dashboard");
     limpiarMensajes();
   };
@@ -330,8 +399,167 @@ const VideosDashboard = () => {
       day: "numeric",
     });
 
-  const videosActivos = videos.filter((v) => v.activo);
-  const videosInactivos = videos.filter((v) => !v.activo);
+  const guardarGrupo = async (datos) => {
+    if (grupoForm?.id) await grupoEditar(token, grupoForm.id, datos);
+    else await grupoCrear(token, datos);
+    setGrupoForm(undefined);
+    setMensajeExito(grupoForm?.id ? "Grupo actualizado" : "Grupo creado: ya aparece abajo y en la landing");
+    limpiarMensajes();
+    await Promise.all([cargarGrupos(), cargarVideos({ silencioso: true })]);
+  };
+
+  const alternarGrupo = async (g) => {
+    try {
+      await grupoEditar(token, g.id, { activo: !g.activo });
+      await cargarGrupos();
+    } catch (err) {
+      setError(err.message);
+      limpiarMensajes();
+    }
+  };
+
+  const eliminarGrupo = async () => {
+    try {
+      await grupoEliminar(token, grupoPorEliminar.id);
+      setGrupoPorEliminar(null);
+      setMensajeExito("Grupo eliminado. Sus videos siguen en el dashboard");
+      limpiarMensajes();
+      await cargarGrupos();
+    } catch (err) {
+      setGrupoPorEliminar(null);
+      setError(err.message);
+      limpiarMensajes();
+    }
+  };
+
+  // Guarda el nuevo acomodo (optimista; si falla, regresa al orden anterior).
+  const reordenarGrupos = async (ids) => {
+    const anterior = gruposApi;
+    setGruposApi(ids.map((id) => anterior.find((g) => g.id === id)));
+    try {
+      await gruposOrdenar(token, ids);
+    } catch (err) {
+      setGruposApi(anterior);
+      setError(err.message);
+      limpiarMensajes();
+    }
+  };
+
+  // Orden de los videos dentro de un grupo (el de /b2b); optimista, con vuelta atrás si falla.
+  const reordenarVideosGrupo = async (grupoId, videoIds) => {
+    const anterior = gruposApi;
+    setGruposApi(anterior.map((g) => (g.id === grupoId ? { ...g, video_ids: videoIds } : g)));
+    try {
+      await gruposVideosOrdenar(token, grupoId, videoIds);
+    } catch (err) {
+      setGruposApi(anterior);
+      setError(err.message);
+      limpiarMensajes();
+    }
+  };
+
+  // El grupo nuevo siempre entra arriba del todo (justo debajo de la franja «+ Nuevo grupo»).
+  const crearGrupoNuevo = async (datos) => {
+    const base = gruposApi || [];
+    const creado = await grupoCrear(token, { ...datos, registrada: true, video_ids: [] });
+
+    const ids = [creado.id, ...base.map((g) => g.id)];
+    const porId = new Map([...base, creado].map((g) => [g.id, g]));
+
+    setGrupoEntrando(creado.id);
+    setEntradaAbierta(false);
+    setGruposApi(ids.map((id) => porId.get(id)));
+    setTimeout(() => setEntradaAbierta(true), 60);
+    setTimeout(() => setGrupoEntrando(null), 1100);
+
+    setMensajeExito("Grupo creado. Agrégale su primer video; en la landing aparece en cuanto tenga uno.");
+    limpiarMensajes();
+    // El orden se guarda en segundo plano; si falla, se vuelve a leer del servidor.
+    gruposOrdenar(token, ids).catch((err) => {
+      setError(err.message);
+      limpiarMensajes();
+      cargarGrupos();
+    });
+    return creado;
+  };
+
+  const moverGrupo = (grupoId, dir) => {
+    const ids = gruposApi.map((g) => g.id);
+    const desde = ids.indexOf(grupoId);
+    const hasta = desde + dir;
+    if (desde < 0 || hasta < 0 || hasta >= ids.length) return;
+    ids.splice(hasta, 0, ids.splice(desde, 1)[0]);
+    reordenarGrupos(ids);
+  };
+
+  const soltarGrupo = (destinoId) => {
+    const origen = dragId;
+    setDragId(null);
+    setOverId(null);
+    if (origen === null || origen === destinoId) return;
+    const ids = gruposApi.map((g) => g.id);
+    ids.splice(ids.indexOf(destinoId), 0, ids.splice(ids.indexOf(origen), 1)[0]);
+    reordenarGrupos(ids);
+  };
+
+  // Grupos de la landing /b2b (en el orden guardado) y despues los paquetes de pago.
+  const grupos = [];
+  const plural = (n) => `${n} ${n === 1 ? "video" : "videos"}`;
+  if (gruposApi) {
+    gruposApi.forEach((g) => {
+      const delGrupo = g.video_ids.map((id) => videos.find((v) => v.id === id)).filter(Boolean);
+      grupos.push({
+        id: `grupo-g${g.id}`,
+        grupoId: g.id,
+        reordenable: true,
+        titulo: g.titulo,
+        registrada: g.registrada,
+        oculto: !g.activo,
+        sistema: g.sistema,
+        datos: g,
+        subtitulo: plural(delGrupo.length),
+        videos: delGrupo,
+      });
+    });
+  } else {
+    // Sin API de grupos: se conserva Crisis restaurantera por su bandera.
+    const crisis = videos.filter((v) => v.crisis_restaurantera);
+    if (crisis.length > 0) {
+      grupos.push({
+        id: "grupo-crisis",
+        titulo: "Crisis restaurantera",
+        registrada: true,
+        subtitulo: plural(crisis.length),
+        videos: crisis,
+      });
+    }
+  }
+  // Un paquete ligado a un grupo ya se ve (y se edita su precio) en la tarjeta del grupo.
+  const paquetesEnGrupo = new Set(
+    (gruposApi || []).map((g) => paqueteDeGrupo(g, paquetes)?.id).filter(Boolean),
+  );
+  paquetes.forEach((p) => {
+    if (paquetesEnGrupo.has(p.id)) return;
+    const delPaquete = p.videos
+      .map((pv) => videos.find((v) => v.id === pv.id))
+      .filter(Boolean);
+    if (delPaquete.length === 0) return;
+    grupos.push({
+      id: `grupo-paquete-${p.id}`,
+      titulo: p.titulo,
+      registrada: false,
+      subtitulo: `Paquete · ${Number(p.precio).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })} · ${delPaquete.length} ${delPaquete.length === 1 ? "video" : "videos"}${p.activo ? "" : " · oculto"}`,
+      videos: delPaquete,
+    });
+  });
+  const idsAgrupados = new Set(grupos.flatMap((g) => g.videos.map((v) => v.id)));
+  const sinGrupo = videos.filter((v) => !idsAgrupados.has(v.id));
+
+  const videosActivos = sinGrupo.filter((v) => v.activo);
+  const videosInactivos = sinGrupo.filter((v) => !v.activo);
+  // Las tarjetas de arriba cuentan todos los videos, estén agrupados o no.
+  const totalActivos = videos.filter((v) => v.activo).length;
+  const totalInactivos = videos.length - totalActivos;
 
   if (cargando) {
     return (
@@ -385,6 +613,22 @@ const VideosDashboard = () => {
               </button>
               <button
                 type="button"
+                onClick={() => setGrupoForm(null)}
+                className="inline-flex items-center rounded-lg border border-yellow-400 bg-[#fff200] px-4 py-2 font-medium text-black hover:bg-yellow-300"
+              >
+                <FaPlus className="mr-2 h-4 w-4" />
+                Nuevo grupo
+              </button>
+              <button
+                type="button"
+                onClick={() => setTandaAbierta(true)}
+                className="inline-flex items-center rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 font-medium text-blue-700 hover:bg-blue-100"
+              >
+                <FaPlus className="mr-2 h-4 w-4" />
+                Subir tanda
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate("/videosFormulario")}
                 className="inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
               >
@@ -395,25 +639,80 @@ const VideosDashboard = () => {
           </div>
         </div>
 
-        <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-600">Total</p>
-            <p className="text-2xl font-bold text-gray-900">{videos.length}</p>
-          </div>
-          <div className="bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-600">Activos</p>
-            <p className="text-2xl font-bold text-green-700">
-              {videosActivos.length}
-            </p>
-          </div>
-          <div className="bg-white p-5 shadow-sm">
-            <p className="text-sm text-gray-600">Inactivos</p>
-            <p className="text-2xl font-bold text-red-700">
-              {videosInactivos.length}
-            </p>
-          </div>
+        <div className="mb-6 flex gap-2 border-b border-gray-200">
+          {[
+            ["videos", "Videos"],
+            ["paquetes", "Paquetes"],
+          ].map(([clave, etiqueta]) => (
+            <button
+              key={clave}
+              type="button"
+              onClick={() => setPestana(clave)}
+              className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
+                pestana === clave
+                  ? "border-blue-600 text-blue-700"
+                  : "border-transparent text-gray-500 hover:text-gray-800"
+              }`}
+            >
+              {etiqueta}
+            </button>
+          ))}
         </div>
 
+        {pestana === "paquetes" && (
+          <PaquetesVideos
+            videos={videos}
+            tandaIds={tandaIds}
+            onCambio={() => {
+              cargarVideos({ silencioso: true });
+              cargarPaquetes();
+            }}
+          />
+        )}
+
+        <div className={`mb-8 flex flex-wrap items-baseline gap-x-8 gap-y-2 ${pestana === "videos" ? "" : "hidden"}`}>
+          <p className="flex items-baseline gap-2 text-sm text-gray-600">
+            Total
+            <span className="text-2xl font-bold text-gray-900">{videos.length}</span>
+          </p>
+          <p className="flex items-baseline gap-2 text-sm text-gray-600">
+            Activos
+            <span className="text-2xl font-bold text-green-700">{totalActivos}</span>
+          </p>
+          <p className="flex items-baseline gap-2 text-sm text-gray-600">
+            Inactivos
+            <span className="text-2xl font-bold text-red-700">{totalInactivos}</span>
+          </p>
+        </div>
+
+        {errorGrupos && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
+            <p className="text-sm">
+              <strong>No se pudo cargar el acomodo de los grupos</strong> ({errorGrupos}). Casi
+              siempre es porque la sesión venció: inicia sesión de nuevo para ver el asa de orden, los
+              precios y «Nuevo grupo».
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={cargarGrupos}
+                className="rounded-md bg-white px-3 py-1.5 text-sm font-medium ring-1 ring-amber-300 hover:bg-amber-100"
+              >
+                Reintentar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  navigate("/registro");
+                }}
+                className="rounded-md bg-amber-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-800"
+              >
+                Iniciar sesión de nuevo
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <div className="mb-4 border border-red-200 bg-red-50 p-4 text-red-800">
             {error}
@@ -425,7 +724,7 @@ const VideosDashboard = () => {
           </div>
         )}
 
-        {videos.length === 0 ? (
+        {pestana !== "videos" ? null : videos.length === 0 ? (
           <div className="bg-white px-6 py-16 text-center shadow-sm">
             <h3 className="text-lg font-medium text-gray-900">No hay videos</h3>
             <p className="mt-1 text-sm text-gray-500">
@@ -442,10 +741,85 @@ const VideosDashboard = () => {
           </div>
         ) : (
           <div className="space-y-10">
+            {/* Franja «+ Nuevo grupo»: siempre arriba del todo */}
+            <GrupoNuevoTarjeta onCrear={crearGrupoNuevo} />
+            {grupos.map((g) => {
+              const entrando = grupoEntrando !== null && g.grupoId === grupoEntrando;
+              const cerrado = entrando && !entradaAbierta;
+              return (
+                <div
+                  key={g.id}
+                  style={cerrado ? { marginTop: 0, marginBottom: 0 } : undefined}
+                  className={`grid transition-[grid-template-rows,opacity,margin] duration-700 ease-out ${
+                    cerrado ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
+                  }`}
+                >
+                  <div className={`min-h-0 ${entrando ? "overflow-hidden" : ""}`}>
+                    <GrupoVideosBanda
+                      id={g.id}
+                      titulo={g.titulo}
+                      registrada={g.registrada}
+                      subtitulo={g.subtitulo}
+                      videos={g.videos}
+                      onToggle={toggleEstado}
+                      onEdit={(id) => navigate(`/videosFormulario/${id}`)}
+                      onDelete={setConfirmarEliminar}
+                      cambiando={videoCambiando}
+                      reordenable={Boolean(g.reordenable)}
+                      puedeSubir={Boolean(g.reordenable) && gruposApi[0]?.id !== g.grupoId}
+                      puedeBajar={Boolean(g.reordenable) && gruposApi[gruposApi.length - 1]?.id !== g.grupoId}
+                      onMover={(dir) => moverGrupo(g.grupoId, dir)}
+                      estadoDrag={
+                        dragId === g.grupoId
+                          ? "arrastrando"
+                          : g.reordenable && overId === g.grupoId && dragId !== null
+                            ? "destino"
+                            : null
+                      }
+                      onDragStart={() => setDragId(g.grupoId)}
+                      onDragOver={() => dragId !== null && setOverId(g.grupoId)}
+                      onDrop={() => soltarGrupo(g.grupoId)}
+                      onDragEnd={() => {
+                        setDragId(null);
+                        setOverId(null);
+                      }}
+                      oculto={Boolean(g.oculto)}
+                      precio={
+                        g.datos && g.videos.length > 0 && (
+                          <PrecioGrupo
+                            grupo={g.datos}
+                            paquete={paqueteDeGrupo(g.datos, paquetes)}
+                            claveLista={claveLista}
+                            onNecesitaClave={() => setVentanaClave(true)}
+                            onAviso={(m) => {
+                              setMensajeExito(m);
+                              limpiarMensajes();
+                            }}
+                            onCambio={async () => {
+                              await Promise.all([
+                                cargarPaquetes(),
+                                cargarGrupos(),
+                                cargarVideos({ silencioso: true }),
+                              ]);
+                            }}
+                          />
+                        )
+                      }
+                      onEditarGrupo={g.reordenable ? () => setGrupoForm(g.datos) : undefined}
+                      onToggleGrupo={g.reordenable ? () => alternarGrupo(g.datos) : undefined}
+                      onEliminarGrupo={g.reordenable && !g.sistema ? () => setGrupoPorEliminar(g.datos) : undefined}
+                      onNuevoVideo={g.datos ? () => setSubidaGrupo({ id: g.datos.id, titulo: g.titulo }) : undefined}
+                      onReordenarVideos={g.datos ? (ids) => reordenarVideosGrupo(g.datos.id, ids) : undefined}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+
             <section id="videos-activos">
               <h2 className="mb-4 flex items-center gap-2 text-lg font-medium text-gray-900">
                 <FaEye className="h-5 w-5 text-green-600" />
-                Videos activos ({videosActivos.length})
+                {grupos.length > 0 ? "Sin agrupar · activos" : "Videos activos"} ({videosActivos.length})
               </h2>
               {videosActivos.length === 0 ? (
                 <p className="text-sm text-gray-500">No hay videos activos.</p>
@@ -469,7 +843,7 @@ const VideosDashboard = () => {
             <section id="videos-inactivos">
               <h2 className="mb-4 flex items-center gap-2 text-lg font-medium text-gray-900">
                 <FaEyeSlash className="h-5 w-5 text-red-600" />
-                Videos inactivos ({videosInactivos.length})
+                {grupos.length > 0 ? "Sin agrupar · inactivos" : "Videos inactivos"} ({videosInactivos.length})
               </h2>
               {videosInactivos.length === 0 ? (
                 <p className="text-sm text-gray-500">No hay videos inactivos.</p>
@@ -493,8 +867,75 @@ const VideosDashboard = () => {
         )}
       </div>
 
+      <SubidaPorTanda
+        key={subidaGrupo ? `grupo-${subidaGrupo.id}` : "libre"}
+        grupo={subidaGrupo}
+        abierto={tandaAbierta || Boolean(subidaGrupo)}
+        onCerrar={() => {
+          setTandaAbierta(false);
+          setSubidaGrupo(null);
+        }}
+        onTandaIniciada={(ids) => setTandaIds(ids)}
+      />
+
+      {grupoForm !== undefined && (
+        <GrupoVideosModal
+          grupo={grupoForm}
+          videos={videos}
+          onCerrar={() => setGrupoForm(undefined)}
+          onGuardar={guardarGrupo}
+        />
+      )}
+
+      {ventanaClave && (
+        <VentanaClavePrecios
+          claveLista={claveLista}
+          onCerrar={() => setVentanaClave(false)}
+          onGuardada={(eraCambio) => {
+            setClaveLista(true);
+            setVentanaClave(false);
+            setMensajeExito(
+              eraCambio
+                ? "Contraseña de precios actualizada."
+                : "Contraseña de precios definida. Ya puedes fijar precios.",
+            );
+            limpiarMensajes();
+          }}
+        />
+      )}
+
+      {grupoPorEliminar &&
+        createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg">
+            <h3 className="text-lg font-medium text-gray-900">Eliminar grupo</h3>
+            <p className="mt-2 text-sm text-gray-500">
+              ¿Eliminar el grupo “{grupoPorEliminar.titulo}”? Los videos no se borran, solo
+              dejan de estar agrupados y desaparece de la landing.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setGrupoPorEliminar(null)}
+                className="rounded-md bg-gray-200 px-4 py-2 text-gray-700 hover:bg-gray-300"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={eliminarGrupo}
+                className="rounded-md bg-red-600 px-4 py-2 text-white hover:bg-red-700"
+              >
+                Eliminar grupo
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+
       {confirmarEliminar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 px-4">
           <div className="w-full max-w-md bg-white p-6 shadow-lg">
             <h3 className="text-lg font-medium text-gray-900">
               Confirmar eliminación

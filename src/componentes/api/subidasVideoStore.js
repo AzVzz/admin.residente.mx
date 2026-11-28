@@ -71,7 +71,7 @@ export const descartarSubida = (id) => {
  * @param {{ formData: FormData, token: string, titulo: string,
  *           esEdicion?: boolean, videoId?: string|number }} opciones
  */
-export const iniciarSubida = ({ formData, token, titulo, esEdicion, videoId }) =>
+export const iniciarSubida = ({ formData, token, titulo, esEdicion, videoId, alTerminar }) =>
   new Promise((resolve, reject) => {
     let uploadId = null;
 
@@ -114,7 +114,16 @@ export const iniciarSubida = ({ formData, token, titulo, esEdicion, videoId }) =
       : crearVideo(formData, token, onProgress);
 
     operacion
-      .then((video) => {
+      .then(async (video) => {
+        // Gancho opcional (p. ej. meter el video en un grupo) antes de marcarlo listo,
+        // para que la pantalla ya encuentre el video donde debe.
+        if (alTerminar) {
+          try {
+            await alTerminar(video);
+          } catch (err) {
+            console.error("Gancho al terminar la subida:", err);
+          }
+        }
         if (uploadId) {
           actualizar(uploadId, {
             estado: "listo",
