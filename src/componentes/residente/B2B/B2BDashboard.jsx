@@ -5,6 +5,7 @@ import { imgApi, urlApi } from "../../api/url";
 import { useAuth } from "../../Context";
 import { ID_HUECO_BANNER_B2B } from "../../HeaderEscritorio";
 import CancelSubscriptionButton from "./CancelSubscriptionButton";
+import ActualizarPagoLinkButton from "./ActualizarPagoLinkButton";
 import { cuponesGetStatsB2B } from "../../api/cuponesGet";
 import axios from "axios";
 // import FormularioBanner from "./FormularioBanner";
@@ -16,6 +17,14 @@ import { useRestaurantesB2B } from "./hooks/useRestaurantesB2B";
 import CarruselRestaurantes from "./CarruselRestaurantes";
 import ScorePerfilCard from "./ScorePerfilCard";
 import {
+  CardShell,
+  StatCard,
+  MiniBars,
+  Sparkline,
+  GaugeRing,
+  ActionTile,
+} from "./B2BUiCards";
+import {
   getMetricasBoost,
   esLiypeB2B,
   ocultarRoiRestaurante,
@@ -25,6 +34,7 @@ import {
   getBannerBySlotPublic,
   bannerGetStats,
 } from "../../api/bannersApi";
+import { normalizeFromApi, computeScore } from "../../utils/restaurantScore";
 
 // Cache de modulo (TTL 10min) para suscripcion y datos del usuario B2B.
 // Estos datos cambian raramente (suscripcion solo al pagar, b2bUser al perfil).
@@ -1249,628 +1259,565 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
     </div>
   );
 
+  // Totales de alcance para las stat cards (mismo criterio que MetricasRestaurante).
+  const alcanceVistas = restaurantes.reduce((s, r) => {
+    const boost = getMetricasBoost(r);
+    return (
+      s +
+      Number(r?.views || 0) +
+      Number(r?.notasStats?.total_vistas || 0) +
+      boost.vistas
+    );
+  }, 0) + totalViewsCupones;
+  const alcanceClicks = restaurantes.reduce((s, r) => {
+    const boost = getMetricasBoost(r);
+    return (
+      s +
+      Number(r?.clicks || 0) +
+      Number(r?.notasStats?.total_clicks || 0) +
+      boost.clicks
+    );
+  }, 0) + totalClicksCupones;
+  const scoreActivo = restauranteActivo
+    ? computeScore(normalizeFromApi(restauranteActivo)).score
+    : restaurantes.length
+      ? Math.round(
+          restaurantes.reduce(
+            (s, r) => s + computeScore(normalizeFromApi(r)).score,
+            0,
+          ) / restaurantes.length,
+        )
+      : 0;
+  const nombreSaludo = (
+    b2bUser?.nombre_responsable ||
+    b2bUser?.nombre_responsable_restaurante ||
+    usuario?.nombre_usuario ||
+    "Residente"
+  )
+    .toString()
+    .trim()
+    .split(/\s+/)[0];
+  const traficoClub =
+    analytics?.club_residente_trafico?.toLocaleString("es-MX") || "—";
+  const pctSeed = (() => {
+    const today = new Date().toISOString().slice(0, 10);
+    let seed = 0;
+    for (let i = 0; i < today.length; i++) seed += today.charCodeAt(i);
+    return {
+      nl: (94.9 + ((seed * 7) % 30) / 10).toFixed(1),
+      mh: (51.2 + ((seed * 13) % 22) / 10).toFixed(1),
+      edad: (78.3 + ((seed * 17) % 44) / 10).toFixed(1),
+    };
+  })();
+
   return (
-    <div>
+    <div className="px-1 py-2 sm:px-0 sm:py-3">
       {/* Barra superior del usuario */}
-      <div className="w-full h-10 flex items-center justify-end mt-1 pr-1 gap-3">
+      <div className="w-full flex items-center justify-end mb-3 gap-3">
         {viewAsUserId && (
-          <span className="text-[11px] text-gray-700 italic">
-            Modo admin — viendo a{" "}
-            <span className="font-semibold">
-              {b2bUser?.nombre_responsable_restaurante ||
-                b2bUser?.nombre_responsable ||
-                `usuario #${viewAsUserId}`}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {b2bId && (
+              <ActualizarPagoLinkButton
+                b2bId={b2bId}
+                correo={b2bUser?.correo}
+                telefono={b2bUser?.telefono}
+                nombre={
+                  b2bUser?.nombre_responsable_restaurante ||
+                  b2bUser?.nombre_responsable
+                }
+              />
+            )}
+            <span className="text-[11px] text-gray-700 italic">
+              Modo admin — viendo a{" "}
+              <span className="font-semibold">
+                {b2bUser?.nombre_responsable_restaurante ||
+                  b2bUser?.nombre_responsable ||
+                  `usuario #${viewAsUserId}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="ml-2 underline hover:text-black"
+              >
+                Volver
+              </button>
             </span>
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="ml-2 underline hover:text-black"
-            >
-              Volver
-            </button>
-          </span>
+          </div>
         )}
-        {/* Cerrar Sesión: en celular aquí; en escritorio al final de la columna C. */}
         {!viewAsUserId &&
           (() => {
             const boton = (
               <button
                 onClick={handleLogout}
-                className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1 rounded transition-colors whitespace-nowrap"
+                className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded-full transition-colors whitespace-nowrap"
               >
                 Cerrar Sesión
               </button>
             );
-            // En escritorio va al final de la columna C (abajo).
             return huecoBannerHeader ? null : boton;
           })()}
       </div>
-      {/* Nombre del cliente: en escritorio va en el header, en lugar del logo de
-          Residente (hueco de HeaderEscritorio). Si no hay hueco (celular), aquí. */}
+
+      {/* Nombre / switcher: en escritorio va al header; en celular aquí. */}
       {(() => {
         const bloqueNombre = (
           <>
-      {/* Logo Club Residente + Nombre del restaurante centrado.
-          Cuando hay 2+ restaurantes, el header funciona como switcher
-          (flechas + dots) que controla TODO el dashboard. */}
-      {(restauranteActivo?.nombre_restaurante ||
-        restaurante?.nombre_restaurante ||
-        (b2bUser?.micrositio_url &&
-          restaurantes.length === 0 &&
-          b2bUser?.nombre_responsable_restaurante)) && (
-        <div className="w-full flex flex-col justify-center items-center py-0.5">
-          <img
-            src="https://residente.mx/fotos/fotos-estaticas/CLUB%20RESIDENTE-FACIL.png"
-            alt="Club Residente Facil"
-            className="h-[41px] w-auto object-contain mb-0"
-          />
-          {tieneTotal ? (
-            <div className="w-full flex items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => setSlideActivo((i) => Math.max(0, i - 1))}
-                disabled={slideActivo === 0}
-                aria-label="Restaurante anterior"
-                className="text-5xl text-black hover:text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed leading-none px-3"
-              >
-                &#8249;
-              </button>
-              <h1 className="text-[79px] font-bold uppercase tracking-[-0.03em] text-black text-center leading-[1] truncate max-w-[70%]">
-                {restauranteActivo
-                  ? restauranteActivo.nombre_restaurante
-                  : "Tus Restaurantes"}
-              </h1>
-              <button
-                type="button"
-                onClick={() =>
-                  setSlideActivo((i) => Math.min(restaurantes.length, i + 1))
-                }
-                disabled={slideActivo === restaurantes.length}
-                aria-label="Siguiente restaurante"
-                className="text-5xl text-black hover:text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed leading-none px-3"
-              >
-                &#8250;
-              </button>
-            </div>
-          ) : (
-            <h1 className="text-[79px] font-bold uppercase tracking-[-0.03em] text-black text-center leading-[1]">
-              {restaurante?.nombre_restaurante ||
-                b2bUser?.nombre_responsable_restaurante}
-            </h1>
-          )}
-          {tieneTotal && (
-            <div className="flex items-center justify-center gap-2 mt-1">
-              {[{ esTotal: true }, ...restaurantes].map((s, i) => {
-                const label = s.esTotal
-                  ? "Total"
-                  : s.nombre_restaurante || `Restaurante ${i}`;
-                const activo = i === slideActivo;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setSlideActivo(i)}
-                    aria-label={`Ir a ${label}`}
-                    className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border transition-colors ${
-                      activo
-                        ? "bg-black text-white border-black"
-                        : "bg-white text-gray-500 border-gray-300 hover:border-gray-500"
-                    }`}
-                  >
-                    <span
-                      className={`block w-2 h-2 rounded-full ${
-                        activo ? "bg-white" : "bg-gray-400"
-                      }`}
-                    />
-                    <span className="truncate max-w-[120px]">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+            {(restauranteActivo?.nombre_restaurante ||
+              restaurante?.nombre_restaurante ||
+              (b2bUser?.micrositio_url &&
+                restaurantes.length === 0 &&
+                b2bUser?.nombre_responsable_restaurante)) && (
+              <div className="w-full flex flex-col justify-center items-center py-0.5">
+                <img
+                  src="https://residente.mx/fotos/fotos-estaticas/CLUB%20RESIDENTE-FACIL.png"
+                  alt="Club Residente Facil"
+                  className="h-[41px] w-auto object-contain mb-0"
+                />
+                {tieneTotal ? (
+                  <div className="w-full flex items-center justify-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setSlideActivo((i) => Math.max(0, i - 1))}
+                      disabled={slideActivo === 0}
+                      aria-label="Restaurante anterior"
+                      className="text-5xl text-black hover:text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed leading-none px-3"
+                    >
+                      &#8249;
+                    </button>
+                    <h1 className="text-[48px] sm:text-[64px] lg:text-[79px] font-bold uppercase tracking-[-0.03em] text-black text-center leading-[1] truncate max-w-[70%]">
+                      {restauranteActivo
+                        ? restauranteActivo.nombre_restaurante
+                        : "Tus Restaurantes"}
+                    </h1>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSlideActivo((i) =>
+                          Math.min(restaurantes.length, i + 1),
+                        )
+                      }
+                      disabled={slideActivo === restaurantes.length}
+                      aria-label="Siguiente restaurante"
+                      className="text-5xl text-black hover:text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed leading-none px-3"
+                    >
+                      &#8250;
+                    </button>
+                  </div>
+                ) : (
+                  <h1 className="text-[48px] sm:text-[64px] lg:text-[79px] font-bold uppercase tracking-[-0.03em] text-black text-center leading-[1]">
+                    {restaurante?.nombre_restaurante ||
+                      b2bUser?.nombre_responsable_restaurante}
+                  </h1>
+                )}
+                {tieneTotal && (
+                  <div className="flex items-center justify-center gap-2 mt-1">
+                    {[{ esTotal: true }, ...restaurantes].map((s, i) => {
+                      const label = s.esTotal
+                        ? "Total"
+                        : s.nombre_restaurante || `Restaurante ${i}`;
+                      const activo = i === slideActivo;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setSlideActivo(i)}
+                          aria-label={`Ir a ${label}`}
+                          className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border transition-colors ${
+                            activo
+                              ? "bg-black text-white border-black"
+                              : "bg-white text-gray-500 border-gray-300 hover:border-gray-500"
+                          }`}
+                        >
+                          <span
+                            className={`block w-2 h-2 rounded-full ${
+                              activo ? "bg-white" : "bg-gray-400"
+                            }`}
+                          />
+                          <span className="truncate max-w-[120px]">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </>
         );
-        return huecoBannerHeader ? createPortal(bloqueNombre, huecoBannerHeader) : bloqueNombre;
+        return huecoBannerHeader
+          ? createPortal(bloqueNombre, huecoBannerHeader)
+          : bloqueNombre;
       })()}
-      {/* Tarjeta negra de Inversión/ROI, debajo del nombre (escritorio). */}
-      {huecoBannerHeader && mostrarROI && <div className="relative z-[41] -mx-1 -mt-[28px] mb-4">{tarjetaROIHorizontal}</div>}
-      {!huecoBannerHeader && <div className="w-full mt-4 px-3 mb-8">{centroMensajes}</div>}
-      {/* Título entre la tarjeta ROI y las 3 columnas */}
-      <h2 className="text-center text-[48px] font-bold uppercase leading-none mt-[31px] mb-0">FORTALECE TU MARCA</h2>
-      <p className="text-center text-[16px] font-bold uppercase leading-snug mb-8">El A, B, C para aumentar el prestigio de tu marca, fortalecer tu negocio y aumentar tus ganancias</p>
-      {/* Grid de 3 columnas */}
-      <div className="w-full grid grid-cols-3 mb-10 relative items-stretch">
-        {/* Línea divisoria izquierda - empieza más abajo */}
-        <div className="absolute left-[33.333%] top-[7.5em] w-[1px] h-[calc(100%-8rem)] bg-gray-600"></div>
-        {/* Línea divisoria derecha */}
-        <div className="absolute left-[66.666%] top-[7.5em] w-[1px] h-[calc(100%-8rem)] bg-gray-600"></div>
 
-        {/* Columna azul */}
-        <div className="flex flex-col p-3 -ml-[16px] min-h-0">
-          <div className="w-[360px]">
-          <div className="border-b-[4px] border-black pb-0.5 mb-[18px] w-[360px]">
-            <p className="text-[26px] text-left leading-none uppercase whitespace-nowrap">A. CONTROLA TU HISTORIA<img src={`${imgApi}fotos/fotos-estaticas/dashboard/LOGO-R-RESIDENTE-NEGRO-1784051489505.webp`} alt="R Residente" className="ml-2.5 inline-block h-[18px] w-[18px] align-middle -translate-y-[2px] object-contain" /></p>
+      {/* ROI horizontal (escritorio) */}
+      {huecoBannerHeader && mostrarROI && (
+        <div className="relative z-[41] mb-5 overflow-hidden rounded-2xl">
+          {tarjetaROIHorizontal}
+        </div>
+      )}
+
+      {/* Mensajes en móvil arriba — solo si hay anuncios */}
+      {!huecoBannerHeader && !loadingAnuncios && anuncios.length > 0 && (
+        <div className="mb-5">{centroMensajes}</div>
+      )}
+
+      {/* Fila de stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+        {mostrarROI ? (
+          <StatCard
+            label="Inversión"
+            value={pesos(inversionTotal)}
+            hint="Monto total invertido en el periodo"
+            chart={<MiniBars values={[35, 55, 42, 70, 48, 78, 60]} />}
+          />
+        ) : (
+          <StatCard
+            label="Tráfico Club"
+            value={traficoClub}
+            hint="Medios digitales Residente · último mes"
+            chart={<MiniBars values={[35, 55, 42, 70, 48, 78, 60]} />}
+          />
+        )}
+        <StatCard
+          label="Vistas totales"
+          value={alcanceVistas.toLocaleString("es-MX")}
+          hint="Directorio + notas + descuentos"
+          icon={
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-sm">
+              ◎
+            </span>
+          }
+          chart={
+            <Sparkline
+              points={[18, 22, 19, 28, 24, 31, 27]}
+              className="w-24 h-10 ml-auto"
+            />
+          }
+        />
+        <StatCard
+          label="Clicks totales"
+          value={alcanceClicks.toLocaleString("es-MX")}
+          hint="Intención de compra generada"
+          icon={
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-sm">
+              →
+            </span>
+          }
+        />
+        <StatCard
+          accent
+          label={gananciaROI > 0 ? "Ganancias" : "Search Rank"}
+          value={
+            gananciaROI > 0 ? (
+              <GananciaFeliz
+                monto={Math.round(gananciaROI)}
+                className="text-white"
+              />
+            ) : (
+              `${scoreActivo}%`
+            )
+          }
+          hint={
+            gananciaROI > 0
+              ? "Retorno estimado sobre tu inversión"
+              : "Completitud del perfil GEO"
+          }
+          chart={
+            <Sparkline
+              points={[14, 18, 16, 22, 20, 26, 24]}
+              stroke="#FFF200"
+              fill="rgba(255,242,0,0.18)"
+              className="w-full h-12"
+            />
+          }
+        />
+      </div>
+
+      {/* Fila 2: 50/50 — público | search rank + perfil */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4 items-stretch">
+        <CardShell className="h-full flex flex-col">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <p className="text-[13px] font-bold uppercase tracking-wide">
+                Conoce tu público
+              </p>
+              <p className="text-xs font-roman text-neutral-500 mt-0.5">
+                Residente · Food & Drink Media
+              </p>
+            </div>
+            <img
+              src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/google-analytics%20logo%20negro.png"
+              alt="Google Analytics"
+              className="h-5 w-auto object-contain"
+            />
           </div>
 
-          {/* Acciones principales: texto arriba y el botón abajo */}
-          <div className="flex flex-col gap-6 mt-3 mb-6 items-stretch w-[275px]">
-            <div className="flex flex-col items-stretch">
-              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">1</span>ACTUALIZA FÁCIL TU</p>
-              <button type="button" onClick={b2bUser?.micrositio_url ? handleVer : restaurante ? handleEditar : () => navigate("/formulario")} className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-full">
-                PÁGINA WEB
-              </button>
+          {!loadingAnalytics && analytics && (
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <div className="rounded-xl bg-[#F7F8FA] p-3">
+                <p className="text-[11px] text-neutral-500 font-roman">Tráfico Club</p>
+                <p className="text-2xl font-bold tabular-nums leading-none mt-1">
+                  {traficoClub}
+                </p>
+                <div className="flex items-center gap-2 mt-2">
+                  <img
+                    src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/mailchimp%20logo.png"
+                    alt="Mailchimp"
+                    className="h-3.5 w-auto"
+                  />
+                  <img
+                    src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/partner_meta%20logo.png"
+                    alt="Meta"
+                    className="h-3.5 w-auto"
+                  />
+                  {analytics.pdf_url ? (
+                    <a
+                      href={analytics.pdf_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-auto inline-flex items-center gap-0.5 text-[10px] bg-[#fff200] px-1.5 py-0.5 rounded"
+                    >
+                      <FaFilePdf className="w-2.5 h-2.5" /> pdf
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#F7F8FA] p-3">
+                <p className="text-[11px] text-neutral-500 font-roman">Alcance tuyo</p>
+                <p className="text-2xl font-bold tabular-nums leading-none mt-1">
+                  {alcanceVistas.toLocaleString("es-MX")}
+                </p>
+                <p className="text-[11px] text-neutral-500 mt-2 font-roman">
+                  {alcanceClicks.toLocaleString("es-MX")} clicks
+                </p>
+              </div>
             </div>
-            <div className="flex flex-col items-stretch">
-              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">2</span>COMPARTE TUS</p>
-              <button type="button" onClick={() => navigate("/centro-de-noticias")} className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-full">
-                NOTICIAS
-              </button>
-            </div>
-            <div className="flex flex-col items-stretch">
-              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">3</span>MÁNDANOS TU</p>
-              <button type="button" onClick={() => navigate("/centro-de-entrevistas")} className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-full">
-                ENTREVISTA
-              </button>
-            </div>
-            <div className="flex flex-col items-stretch">
-              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">4</span>PUBLICA TUS</p>
-              <button type="button" onClick={handleCupones} className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-full">
-                DESCUENTOS
-              </button>
-            </div>
-            {/* 5. Controla la IA: encabezado como botón y la tarjeta GEO pegada abajo */}
-            <div className="flex flex-col items-stretch">
-              <p className="flex items-center gap-2 text-[16px] font-bold uppercase leading-none mb-0.5"><span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-[16px] font-bold leading-none text-black">5</span>CONTROLA LA IA</p>
-              <div className="bg-black text-white text-[30px] font-bold px-3 py-1 shadow-[0_4px_14px_rgba(0,0,0,0.4)] rounded-t text-center">SEARCH RANK</div>
-              <ScorePerfilCard
-                restaurante={restauranteActivo}
-                restaurantes={restaurantes}
-                onAyuda={() => setOpenTooltip("score-perfil")}
-                onAyudaGeo={() => setOpenTooltip("geo-info")}
-                claseCaja="w-full border-2 border-t-0 border-black rounded-b p-3"
+          )}
+
+          <div className="grid grid-cols-2 gap-3 mb-4">
+            {[
+              { label: "Nuevo León", value: Number(pctSeed.nl), color: "#111" },
+              { label: "Mujeres", value: Number(pctSeed.mh), color: "#111" },
+              { label: "NSE ABC+", value: 82, color: "#FFF200", show: "ABC+" },
+              { label: "25–55 años", value: Number(pctSeed.edad), color: "#111" },
+            ].map((d) => {
+              const r = 14;
+              const c = 2 * Math.PI * r;
+              const dash = (Math.min(100, d.value) / 100) * c;
+              return (
+                <div
+                  key={d.label}
+                  className="flex items-center gap-2.5 rounded-xl bg-[#F7F8FA] px-2.5 py-2"
+                >
+                  <svg width="40" height="40" viewBox="0 0 40 40" className="shrink-0">
+                    <circle cx="20" cy="20" r={r} fill="none" stroke="#E5E5E5" strokeWidth="4" />
+                    <circle
+                      cx="20"
+                      cy="20"
+                      r={r}
+                      fill="none"
+                      stroke={d.color}
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeDasharray={`${dash} ${c}`}
+                      transform="rotate(-90 20 20)"
+                    />
+                  </svg>
+                  <div className="min-w-0">
+                    <p className="text-base font-bold tabular-nums leading-none">
+                      {d.show || `${d.value}%`}
+                    </p>
+                    <p className="text-[11px] font-roman text-neutral-500 mt-0.5 truncate">
+                      {d.label}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="rounded-xl border border-black/10 p-3 mb-4 flex items-center justify-between gap-3">
+            <span
+              className="text-sm font-bold"
+              style={{ fontFamily: "'Times New Roman', Times, serif" }}
+            >
+              AI Answer Engine Optimization™
+            </span>
+            <div className="flex items-center gap-2">
+              <img
+                src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/chatgpt%20logo.png"
+                alt="ChatGPT"
+                className="h-5 w-auto"
+              />
+              <img
+                src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/Google_Gemini_logo.png"
+                alt="Gemini"
+                className="h-3.5 w-auto"
+              />
+              <img
+                src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/seo%20logo.png"
+                alt="SEO"
+                className="h-5 w-auto"
               />
             </div>
           </div>
+
+          <div className="mt-auto">
+            <Sparkline
+              points={[40, 48, 44, 58, 52, 66, 60, 72, 68, 78]}
+              className="w-full h-14"
+              stroke="#111"
+              fill="rgba(17,17,17,0.06)"
+            />
           </div>
-          {loadingRestaurante ? (
-            <div className="text-center py-2">Cargando restaurante...</div>
-          ) : restaurante || b2bUser?.micrositio_url ? (
-            <div className="flex items-center gap-3"></div>
-          ) : (
-            <div className="py-2 text-gray-500 leading-[1.2] text-left font-roman">
-              Aún no tienes un restaurante registrado.
-              <br />
-              Haz clic en MICROSITIO para crear tu restaurante y comenzar a
-              personalizar tu espacio.
-            </div>
-          )}
+        </CardShell>
 
-          {/* Botones alineados a la izquierda en columna */}
-          <div className="flex flex-col gap-2 mt-3 items-start">
-
-            {b2bUser?.suscripcion_extra && (
+        <div className="grid grid-rows-2 gap-4 h-full min-h-0">
+          <CardShell className="h-full flex flex-col min-h-0 overflow-auto">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[13px] font-bold uppercase tracking-wide">
+                Search Rank
+              </p>
               <button
-                onClick={
-                  restaurante2
-                    ? () => navigate(`/formulario/${restaurante2.slug}`)
-                    : () => navigate("/formulario")
-                }
-                className="bg-black hover:bg-black text-white text-[30px] font-bold px-3 py-1 rounded shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] transition-all cursor-pointer w-60"
+                type="button"
+                className="text-[11px] bg-black text-white rounded-full w-5 h-5"
+                onClick={() => setOpenTooltip("geo-info")}
+                title="¿Qué es GEO?"
               >
-                {restaurante2 ? "MICROSITIO 2" : "CREAR SITIO 2"}
+                ?
               </button>
-            )}
-
-
-            <video
-              src="https://residente.mx/fotos/videos/BIENVENIDOCLUBRESIDENTE.mp4"
-              controls
-              playsInline
-              preload="metadata"
-              className="w-60 aspect-[4/3] bg-black mb-6"
-            />
-
-
-
-            <video
-              src="https://residente.mx/fotos/videos/SACARPROVECHO.mp4"
-              controls
-              playsInline
-              preload="metadata"
-              className="w-60 aspect-[4/3] bg-black mb-6"
-            />
-
-            {/* LIYPE no tiene inversión/ticket de restaurante: ocultar tarjeta ROI. */}
-            {!huecoBannerHeader && mostrarROI && (
-            <div className="bg-black text-white text-center rounded w-60 px-3 py-3 mb-4">
-              {/* Rango de fechas: desde la inscripción hasta hoy (hoy se actualiza solo) */}
-              <p className="text-[13px] font-roman text-white/85 leading-tight mb-3">
-                {fechaInscripcion ? (
-                  <>
-                    Del{" "}
-                    {fechaInscripcion.toLocaleDateString(
-                      "es-MX",
-                      fechaInscripcion.getFullYear() === fechaActual.getFullYear()
-                        ? { day: "numeric", month: "long" }
-                        : { day: "numeric", month: "long", year: "numeric" },
-                    )}{" "}
-                    al{" "}
-                    {fechaActual.toLocaleDateString("es-MX", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </>
-                ) : (
-                  <>
-                    Al{" "}
-                    {fechaActual.toLocaleDateString("es-MX", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </>
-                )}
-              </p>
-
-              {/* Inversión — lo que ha pagado el cliente (meses pagados × precio) */}
-              <div className="mb-8">
-                <span className="text-[30px] leading-[1] ">
-                  INVERSIÓN
-                </span>
-                <p className="text-[36px] font-bold text-white leading-[1]">
-                  $
-                  {inversionTotal.toLocaleString("es-MX", {
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 0,
-                  })}
-                </p>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+              <GaugeRing value={scoreActivo} label="Perfil" />
+              <div className="flex-1 min-w-0">
+                <ScorePerfilCard
+                  restaurante={restauranteActivo}
+                  restaurantes={restaurantes}
+                  onAyuda={() => setOpenTooltip("score-perfil")}
+                  onAyudaGeo={() => setOpenTooltip("geo-info")}
+                  mostrarIntroGeo={false}
+                  claseCaja="w-full rounded-xl border border-black/10 bg-[#F7F8FA] p-3"
+                />
               </div>
+            </div>
+          </CardShell>
 
-              <p className="text-[30px] font-bold leading-[1] mb-3">
-                RETORNO DE
-                <br />
-                INVERSIÓN
-              </p>
-
-              {/* Conversión — va primero */}
-              <div className="mb-2">
-                <span className="text-[25px] leading-[1] underline">
-                  Conversión
-                </span>
-                <div className="flex items-start justify-center gap-1">
-                  <p className="text-[36px] font-bold text-white leading-[1]">
-                    $
-                    {conversionROI.toLocaleString("es-MX", {
-                      minimumFractionDigits: 0,
-                      maximumFractionDigits: 0,
-                    })}
-                  </p>
-                  <span
-                    className="cursor-pointer text-[11px] bg-white text-black rounded-full w-4 h-4 flex items-center justify-center mt-1 flex-shrink-0"
-                    onClick={() =>
-                      setOpenTooltip(
-                        openTooltip === "conversion" ? null : "conversion",
-                      )
-                    }
-                  >
-                    ?
-                  </span>
-                </div>
-              </div>
-
-              {/* Fidelización */}
-              <div className="mb-1">
-                <span className="text-[25px] leading-[1] underline">
-                  Fidelización
-                </span>
-                <div className="flex items-start justify-center gap-1">
-                  <p className="text-[36px] font-bold text-white leading-[1]">
-                    $
-                    {fidelizacionROI.toLocaleString("es-MX", {
-                      minimumFractionDigits: 0,
-                      maximumFractionDigits: 0,
-                    })}
-                  </p>
-                  <span
-                    className="cursor-pointer text-[11px] bg-white text-black rounded-full w-4 h-4 flex items-center justify-center mt-1 flex-shrink-0"
-                    onClick={() =>
-                      setOpenTooltip(
-                        openTooltip === "fidelbench" ? null : "fidelbench",
-                      )
-                    }
-                  >
-                    ?
-                  </span>
-                </div>
-              </div>
-
-              {/* Ganancias — Conversión + Fidelización − Inversión.
-                  Solo se muestra al cliente cuando es POSITIVA (nunca en rojo). */}
-              {gananciaROI > 0 && (
-                <div className="mt-5 pt-5 border-t border-white/20">
-                  <span className="text-[25px] leading-[1]  ">
-                    GANANCIAS
-                  </span>
-                  <p className="text-[36px] font-bold leading-[1] text-whait">
-                    $
-                    {gananciaROI.toLocaleString("es-MX", {
-                      minimumFractionDigits: 0,
-                      maximumFractionDigits: 0,
-                    })}
-                  </p>
+          <CardShell className="h-full flex flex-col items-center justify-center text-center">
+            <div className="h-16 w-16 rounded-full bg-neutral-200 overflow-hidden mb-2 ring-4 ring-[#fff200]/40">
+              {restaurante?.url_logo || restaurante?.imagenes?.[0]?.src ? (
+                <img
+                  src={
+                    (restaurante.url_logo || restaurante.imagenes[0].src).startsWith(
+                      "http",
+                    )
+                      ? restaurante.url_logo || restaurante.imagenes[0].src
+                      : `${imgApi}${restaurante.url_logo || restaurante.imagenes[0].src}`
+                  }
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="h-full w-full flex items-center justify-center text-xl font-bold">
+                  {(nombreSaludo || "R").charAt(0).toUpperCase()}
                 </div>
               )}
             </div>
-            )}
-          </div>
-          <address className="flex flex-col mt-auto pt-10">
-            <p>Credenciales de Acceso</p>
-            <strong className="text-xs text-gray-900 font-roman">
-              Nombre:{" "}
+            <p className="font-bold text-base leading-tight">
               {b2bUser?.nombre_responsable ||
                 b2bUser?.nombre_responsable_restaurante ||
-                "Nombre no disponible"}
-            </strong>
-            <strong className="text-xs text-gray-900 font-roman">
-              Nombre de usuario: {usuario?.nombre_usuario || "Usuario B2B"}
-            </strong>
-            <strong className="text-xs text-gray-900 font-roman">
-              Correo: {b2bUser?.correo || "Correo no disponible"}
-            </strong>
-            <strong className="text-xs text-gray-900 font-roman">
-              Teléfono: {b2bUser?.telefono || "Teléfono no disponible"}
-            </strong>
-            <strong className="text-xs text-gray-900 font-roman">
-              Contraseña: La misma que usaste para registrarte.
-            </strong>
-          </address>
-        </div>
-        {/* Columna verde - Estadísticas */}
-        <div className="flex flex-col p-3">
-          <div className="border-b-[4px] border-black pb-0.5 mb-[27px] w-[360px]">
-            <p className="text-[26px] text-left leading-none uppercase whitespace-nowrap">B. CONOCE TU PÚBLICO<img src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/google-analytics%20logo%20negro.png" alt="Google Analytics" className="ml-2.5 inline-block h-[18px] w-auto align-middle -translate-y-[2px] object-contain" /></p>
-          </div>
-          <div className="flex flex-col">
-            {/* 🆕 Datos de Google Analytics */}
-            {!loadingAnalytics && analytics && (
-              <>
-                <div className="mb-2">
-                  <img
-                    src="https://residente.mx/fotos/fotos-estaticas/componente-sin-carpetas/food-drink-media-logo-negro.png"
-                    className="w-52 mb-2 max-w-full h-auto border-b-2 pb-0.5"
-                  />
-                  <div className="flex items-center gap-2">
-                    <p className="text-[40px] font-bold text-black leading-[1]">
-                      {analytics.club_residente_trafico?.toLocaleString(
-                        "es-MX",
-                      ) || 0}
-                    </p>
-                    <div className="flex flex-row items-center gap-2 pl-4">
-                      <img
-                        src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/mailchimp%20logo.png"
-                        alt="Mail Chimp"
-                        className="h-4 w-auto object-contain"
-                      />
-                      <img
-                        src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/partner_meta%20logo.png"
-                        alt="Meta Partner"
-                        className="h-4 w-auto object-contain"
-                      />
-                    </div>
-                  </div>
-                  <p className="text-sm text-black leading-tight">
-                    Tráfico total de los medios digitales de Residente
-                    <br />
-                    del último mes.
-                    {analytics.pdf_url ? (
-                      <a
-                        href={analytics.pdf_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 ml-1 text-[10px] text-black cursor-pointer align-middle bg-[#fff200] hover:bg-[#e6d900] px-1.5 py-0.5"
-                      >
-                        <FaFilePdf className="w-2 h-2 shrink-0 align-middle" />
-                        descarga pdf
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center gap-0.5 -ml-0.5 text-[10px] text-black align-middle bg-[#fff200] px-1.5 py-0.5">
-                        <FaFilePdf className="w-2 h-2 shrink-0 align-middle" />
-                        descarga pdf
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <div className="mb-2">
-                  <div className="flex items-center gap-2">
-                    <p className="text-[40px] font-bold text-black leading-[1]">
-                      {(() => {
-                        const hoy = new Date();
-                        const seed =
-                          hoy.getFullYear() * 10000 +
-                          (hoy.getMonth() + 1) * 100 +
-                          hoy.getDate();
-                        const rand = ((seed * 9301 + 49297) % 233280) / 233280;
-                        return Math.floor(
-                          76650 + rand * (79640 - 76650),
-                        ).toLocaleString("es-MX");
-                      })()}
-                    </p>
-                    <div className="flex flex-row items-center gap-1 pl-4">
-                      <img
-                        src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/google-analytics%20logo%20negro.png"
-                        alt="Google Analytics"
-                        className="h-4 w-auto object-contain"
-                      />
-                    </div>
-                  </div>
-                  <p className="text-sm text-black -mt-1 leading-[1.2]">
-                    Tráfico mensual promedio de los ultimos 3 meses en
-                    www.residente.mx desde el{" "}
-                    {(() => {
-                      const hoy = new Date();
-                      const hace3 = new Date(
-                        hoy.getFullYear(),
-                        hoy.getMonth() - 3,
-                        hoy.getDate(),
-                      );
-                      if (hace3.getMonth() !== (hoy.getMonth() - 3 + 12) % 12) {
-                        hace3.setDate(0);
-                      }
-                      return hace3.toLocaleDateString("es-MX", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      });
-                    })()}{" "}
-                    al día de hoy,{" "}
-                    {new Date().toLocaleDateString("es-MX", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                    .
-                  </p>
-                </div>
-              </>
-            )}
-
-            {/* Datos extra */}
-            <div className="flex flex-col mb-4">
-              {/* 94.9% - 97.8% aleatorio por día (seed basado en fecha) */}
-              {(() => {
-                const today = new Date().toISOString().slice(0, 10);
-                let seed = 0;
-                for (let i = 0; i < today.length; i++)
-                  seed += today.charCodeAt(i);
-                const pctNL = (94.9 + ((seed * 7) % 30) / 10).toFixed(1);
-                const pctMH = (51.2 + ((seed * 13) % 22) / 10).toFixed(1);
-                return (
-                  <>
-                    <div className="flex items-center">
-                      <img
-                        src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/MAPA%20NUEVO%20LEO%CC%81N.png"
-                        className="h-7 w-auto object-contain pr-1"
-                      />
-                      <div className="flex flex-row items-end">
-                        <span className="text-[25px] leading-[1] pr-1">
-                          {pctNL}%
-                        </span>
-                        <span className="text-sm text-black -mt-1 leading-[1.2] mb-0.5">
-                          Lectores de Nuevo León
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center">
-                      <img
-                        src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/figura%20hombre.png"
-                        className="h-6 w-auto object-contain pr-1"
-                      />
-                      <div className="flex flex-row items-end">
-                        <span className="text-[25px] leading-[1] pr-1">
-                          {pctMH}%
-                        </span>
-                        <span className="text-sm text-black -mt-1 leading-[1.2] mb-0.5">
-                          Mujeres
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center">
-                      <div className="flex flex-row items-end">
-                        <span className="text-[20px] leading-[1.1] pr-1">
-                          $
-                        </span>
-                        <span className="text-[25px] leading-[1] pr-1">
-                          ABC+
-                        </span>
-                        <span className="text-sm text-black -mt-1 leading-[1.2] mb-0.5">
-                          Nivel Socioeconomico
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center">
-                      <div className="flex flex-row items-end">
-                        <svg
-                          className="h-4 w-auto pr-1 self-center"
-                          viewBox="0 0 24 24"
-                          fill="black"
-                          xmlns="http://www.w3.org/2000/svg"
-                        >
-                          <circle
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="black"
-                            strokeWidth="3"
-                            fill="none"
-                          />
-                          <line
-                            x1="12"
-                            y1="12"
-                            x2="12"
-                            y2="6"
-                            stroke="black"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                          />
-                          <line
-                            x1="12"
-                            y1="12"
-                            x2="16"
-                            y2="12"
-                            stroke="black"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                        {/* %78.3 - %82.6 aleatorio por día */}
-                        <span className="text-[25px] leading-[1] pr-1">
-                          {(78.3 + ((seed * 17) % 44) / 10).toFixed(1)}%
-                        </span>
-                        <span className="text-sm text-black -mt-1 leading-[1.2] mb-0.5">
-                          Entre 25 y 55 años de edad
-                        </span>
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-
-            <div className="flex flex-col mb-6 border border-gray-800 w-fit ml-6 p-4">
-              <span
-                className="font-bold text-sm text-black -mt-1 leading-[1.2]"
-                style={{ fontFamily: "'Times New Roman', Times, serif" }}
-              >
-                AI Answer Engine Optimization™
-              </span>
-
-              <div className="flex items-center gap-2 mt-1">
-                <img
-                  src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/chatgpt%20logo.png"
-                  alt="ChatGPT"
-                  className="h-6 w-auto object-contain mt-2"
-                />
-                <img
-                  src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/Google_Gemini_logo.png"
-                  alt="Gemini"
-                  className="h-4 w-auto object-contain"
-                />
-                <img
-                  src="https://residente.mx/fotos/fotos-estaticas/residente-logos/negros/seo%20logo.png"
-                  alt="SEO"
-                  className="h-6 w-auto object-contain mt-2"
-                />
+                "Cliente B2B"}
+            </p>
+            <p className="text-xs font-roman text-neutral-500 mt-1 break-all">
+              {b2bUser?.correo || usuario?.nombre_usuario || "—"}
+            </p>
+            <div className="grid grid-cols-3 gap-2 w-full mt-4 pt-3 border-t border-black/5">
+              <div>
+                <p className="text-base font-bold tabular-nums">{restaurantes.length}</p>
+                <p className="text-[10px] uppercase text-neutral-500">Sitios</p>
+              </div>
+              <div>
+                <p className="text-base font-bold tabular-nums">{scoreActivo}%</p>
+                <p className="text-[10px] uppercase text-neutral-500">Perfil</p>
+              </div>
+              <div>
+                <p className="text-base font-bold tabular-nums">{cupones?.length || 0}</p>
+                <p className="text-[10px] uppercase text-neutral-500">Cupones</p>
               </div>
             </div>
+          </CardShell>
+        </div>
+      </div>
 
-            {/* Carrusel de métricas por restaurante (slide 0 = TOTAL agregado).
-                El padre controla el índice activo desde el header. */}
+      {/* Fila 3: 3 columnas iguales */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4 items-stretch">
+        <CardShell className="h-full flex flex-col">
+          <p className="text-[13px] font-bold uppercase tracking-wide mb-1">
+            Controla tu historia
+          </p>
+          <p className="text-xs font-roman text-neutral-500 mb-4">
+            Acciones rápidas para fortalecer tu marca.
+          </p>
+          <div className="grid grid-cols-2 gap-3 flex-1 content-start">
+            <ActionTile
+              n={1}
+              label="Actualiza fácil tu"
+              title="Página web"
+              onClick={
+                b2bUser?.micrositio_url
+                  ? handleVer
+                  : restaurante
+                    ? handleEditar
+                    : () => navigate("/formulario")
+              }
+            />
+            <ActionTile
+              n={2}
+              label="Comparte tus"
+              title="Noticias"
+              onClick={() => navigate("/centro-de-noticias")}
+            />
+            <ActionTile
+              n={3}
+              label="Mándanos tu"
+              title="Entrevista"
+              onClick={() => navigate("/centro-de-entrevistas")}
+            />
+            <ActionTile
+              n={4}
+              label="Publica tus"
+              title="Descuentos"
+              onClick={handleCupones}
+            />
+          </div>
+          {b2bUser?.suscripcion_extra && (
+            <button
+              onClick={
+                restaurante2
+                  ? () => navigate(`/formulario/${restaurante2.slug}`)
+                  : () => navigate("/formulario")
+              }
+              className="mt-3 w-full rounded-xl bg-black text-white font-bold py-3 text-sm hover:bg-neutral-800"
+            >
+              {restaurante2 ? "Micrositio 2" : "Crear sitio 2"}
+            </button>
+          )}
+          {loadingRestaurante ? (
+            <p className="text-sm text-neutral-500 mt-3">Cargando restaurante...</p>
+          ) : !restaurante && !b2bUser?.micrositio_url ? (
+            <p className="text-sm font-roman text-neutral-500 mt-3 leading-snug">
+              Aún no tienes un restaurante registrado. Usa Página web para
+              crear tu espacio.
+            </p>
+          ) : null}
+        </CardShell>
+
+        <CardShell className="h-full flex flex-col">
+          <p className="text-[13px] font-bold uppercase tracking-wide mb-1">
+            Tus resultados
+          </p>
+          <p className="text-xs font-roman text-neutral-500 mb-3">
+            Métricas por restaurante y notas etiquetadas.
+          </p>
+          <div className="flex-1 min-h-0">
             <CarruselRestaurantes
               restaurantes={restaurantes}
               cupones={cupones}
@@ -1878,216 +1825,208 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               onSlideChange={setSlideActivo}
               chatbotStats={chatbotStats}
             />
-
-            {reservacionStats?.habilitada && (
-              <div className="mt-2 mb-6">
-                <p className="text-[40px] font-bold text-black leading-[1]">
-                  {(reservacionStats.total?.clicks || 0).toLocaleString(
-                    "es-MX",
-                  )}
-                </p>
-                <p className="text-sm text-black">Clics en Reserva aquí</p>
-              </div>
-            )}
-
-            {/* Contadores del micrositio externo (proveedores sin restaurante, ej:
-                LIYPE → /liype). Vistas/clicks vienen de usuarios_b2b vía el mismo
-                sistema de tracking. Solo se muestran si el usuario tiene micrositio
-                y no tiene restaurantes (que ya muestran su propio carrusel). */}
-            {b2bUser?.micrositio_url && restaurantes.length === 0 && (
-              <div className="mt-2 mb-6">
-                <div>
-                  <p className="text-[40px] font-bold text-black leading-[1]">
-                    {(USAR_DATOS_DEMO_MICROSITIO
-                      ? DEMO_MICROSITIO.vistas
-                      : b2bUser.vistas || 0
-                    ).toLocaleString("es-MX")}
-                  </p>
-                  <p className="text-sm text-black">
-                    {esLiype
-                      ? "Fidelización de tu micrositio"
-                      : "Vistas de tu micrositio"}
-                  </p>
-                </div>
-                <div className="mt-2">
-                  <p className="text-[40px] font-bold text-black leading-[1]">
-                    {(USAR_DATOS_DEMO_MICROSITIO
-                      ? DEMO_MICROSITIO.clicks
-                      : b2bUser.clicks || 0
-                    ).toLocaleString("es-MX")}
-                  </p>
-                  <p className="text-sm text-black">
-                    {esLiype
-                      ? "Conversión de tu micrositio"
-                      : "Clicks en tu micrositio"}
-                  </p>
-                </div>
-
-                {/* Vistas/clicks de las notas asociadas al micrositio (notas con
-                    nombre_restaurante = nombre del micrositio). */}
-                {(USAR_DATOS_DEMO_MICROSITIO ||
-                  (micrositioNotaStats &&
-                    micrositioNotaStats.total_notas > 0)) && (
-                  <>
-                    <div className="mt-2">
-                      <p className="text-[40px] font-bold text-black leading-[1]">
-                        {(USAR_DATOS_DEMO_MICROSITIO
-                          ? DEMO_MICROSITIO.notas_vistas
-                          : micrositioNotaStats.total_vistas || 0
-                        ).toLocaleString("es-MX")}
-                      </p>
-                      <p className="text-sm text-black">
-                        {esLiype
-                          ? "Fidelización de tus notas"
-                          : "Vistas de tus notas"}
-                      </p>
-                    </div>
-                    <div className="mt-2">
-                      <p className="text-[40px] font-bold text-black leading-[1]">
-                        {(USAR_DATOS_DEMO_MICROSITIO
-                          ? DEMO_MICROSITIO.notas_clicks
-                          : micrositioNotaStats.total_clicks || 0
-                        ).toLocaleString("es-MX")}
-                      </p>
-                      <p className="text-sm text-black">
-                        {esLiype
-                          ? "Conversión de tus notas"
-                          : "Clicks en tus notas"}
-                      </p>
-                    </div>
-                    {!USAR_DATOS_DEMO_MICROSITIO &&
-                      Array.isArray(micrositioNotaStats?.notas) &&
-                      micrositioNotaStats.notas.length > 0 && (
-                        <div className="mt-3 space-y-0.5">
-                          <p className="text-[25px] leading-[1] underline mb-1">
-                            Notas
-                          </p>
-                          {micrositioNotaStats.notas.map((nota) => (
-                            <div
-                              key={nota.id}
-                              className="flex justify-between items-center text-xs py-0.5"
-                            >
-                              <a
-                                href={`https://residente.mx/notas/${nota.slug}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="truncate max-w-[55%] text-black font-medium hover:text-gray-600 underline"
-                                title={nota.titulo}
-                              >
-                                {nota.titulo}
-                              </a>
-                              <span className="text-gray-600 whitespace-nowrap text-right">
-                                {(nota.vistas || 0).toLocaleString("es-MX")} v
-                                &middot;{" "}
-                                {(nota.clicks || 0).toLocaleString("es-MX")} cl
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                  </>
-                )}
-
-                {/* Banner LIYPE sidebar: ubicación + métricas reales (sin imagen). */}
-                {micrositioBannerStats && (
-                  <div className="mt-4">
-                    <p className="text-sm font-semibold text-black uppercase tracking-wide">
-                      Tu banner
-                    </p>
-                    <p className="text-sm text-black mt-0.5">
-                      Ubicación: Sidebar B2B · residente.mx/b2b
-                    </p>
-                    <div className="mt-2">
-                      <p className="text-[40px] font-bold text-black leading-[1]">
-                        {(
-                          micrositioBannerStats.impresiones || 0
-                        ).toLocaleString("es-MX")}
-                      </p>
-                      <p className="text-sm text-black">
-                        {esLiype ? "Fidelización" : "Views"}
-                      </p>
-                    </div>
-                    <div className="mt-2">
-                      <p className="text-[40px] font-bold text-black leading-[1]">
-                        {(micrositioBannerStats.clicks || 0).toLocaleString(
-                          "es-MX",
-                        )}
-                      </p>
-                      <p className="text-sm text-black">
-                        {esLiype ? "Conversión" : "Clicks"}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Notas individuales del usuario (autor de notas, no etiquetadas a restaurante). */}
-            {notaStats && notaStats.total > 0 && (
-              <div className="mt-2 mb-6">
-                <div>
-                  <p className="text-[40px] font-bold text-black leading-[1]">
-                    {notaStats.views?.toLocaleString("es-MX") || 0}
-                  </p>
-                  <p className="text-sm text-black">
-                    Vistas totales de tus notas
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[40px] font-bold text-black leading-[1]">
-                    {notaStats.clicks?.toLocaleString("es-MX") || 0}
-                  </p>
-                  <p className="text-sm text-black">
-                    Clicks totales de tus notas
-                  </p>
-                </div>
-              </div>
-            )}
           </div>
-        </div>
-        {/* Columna roja */}
-        <div className="p-3 flex flex-col">
-          <div className="flex flex-col">
-            <div className="border-b-[4px] border-black pb-0.5 mb-[24px] w-[360px]">
-            <p className="text-[26px] text-left leading-none uppercase whitespace-nowrap">C. DOMINA EL NEGOCIO<img src={`${imgApi}fotos/fotos-estaticas/residente-logos/negros/b2b.webp`} alt="Residente B2B" className="ml-2.5 inline-block h-[15px] w-auto align-middle -translate-y-[2px] object-contain" /></p>
-            </div>
-            {/* Etiqueta Restaurantera: mismo banner que la barra lateral de /b2b */}
-            <a
-              href="https://residente.mx/admin/B2C"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block w-[360px] overflow-hidden bg-white p-1.5 shadow-md hover:shadow-lg hover:opacity-95 transition-all"
-              aria-label="Cultura Restaurantera"
-            >
-              <img
-                src="https://residente.mx/fotos/fotos-estaticas/banners/Etiqueta%20restaurantera%20%281%29.png"
-                alt="Cultura Restaurantera - Etiqueta restaurantera"
-                className="w-full h-auto object-contain"
-                loading="lazy"
-              />
-            </a>
-            {/* 8 fuerzas: por ahora solo visual (sin liga) */}
-            <div className="mt-4 flex w-[360px] items-center gap-4 bg-white px-5 py-4 shadow-md">
-              <span className="text-[110px] font-black leading-[0.8] text-black">8</span>
-              <p className="text-[24px] font-black uppercase leading-[0.95] tracking-tight text-black">
-                Fuerzas que están cambiando la industria restaurantera
+          {reservacionStats?.habilitada && (
+            <div className="mt-3 rounded-xl bg-[#F7F8FA] p-3">
+              <p className="text-2xl font-bold tabular-nums leading-none">
+                {(reservacionStats.total?.clicks || 0).toLocaleString("es-MX")}
               </p>
+              <p className="text-xs text-neutral-500 mt-1">Clics en Reserva aquí</p>
             </div>
-          </div>
-          {huecoBannerHeader && !viewAsUserId && (
-            <button
-              onClick={handleLogout}
-              className="mt-auto self-center bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1 rounded transition-colors whitespace-nowrap"
-            >
-              Cerrar Sesión
-            </button>
           )}
-        </div>
+          {b2bUser?.micrositio_url && restaurantes.length === 0 && (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-[#F7F8FA] p-3">
+                <p className="text-xl font-bold tabular-nums">
+                  {(b2bUser.vistas || 0).toLocaleString("es-MX")}
+                </p>
+                <p className="text-xs text-neutral-500">
+                  {esLiype ? "Fidelización" : "Vistas"}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#F7F8FA] p-3">
+                <p className="text-xl font-bold tabular-nums">
+                  {(b2bUser.clicks || 0).toLocaleString("es-MX")}
+                </p>
+                <p className="text-xs text-neutral-500">
+                  {esLiype ? "Conversión" : "Clicks"}
+                </p>
+              </div>
+            </div>
+          )}
+          {notaStats && notaStats.total > 0 && (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-[#F7F8FA] p-3">
+                <p className="text-xl font-bold tabular-nums">
+                  {notaStats.views?.toLocaleString("es-MX") || 0}
+                </p>
+                <p className="text-[11px] text-neutral-500">Vistas notas</p>
+              </div>
+              <div className="rounded-xl bg-[#F7F8FA] p-3">
+                <p className="text-xl font-bold tabular-nums">
+                  {notaStats.clicks?.toLocaleString("es-MX") || 0}
+                </p>
+                <p className="text-[11px] text-neutral-500">Clicks notas</p>
+              </div>
+            </div>
+          )}
+        </CardShell>
+
+        <CardShell className="h-full flex flex-col">
+          <p className="text-[13px] font-bold uppercase tracking-wide mb-3">
+            Domina el negocio
+          </p>
+          <a
+            href="https://residente.mx/admin/B2C"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block overflow-hidden rounded-xl bg-white border border-black/5 hover:opacity-95 transition"
+            aria-label="Cultura Restaurantera"
+          >
+            <img
+              src="https://residente.mx/fotos/fotos-estaticas/banners/Etiqueta%20restaurantera%20%281%29.png"
+              alt="Cultura Restaurantera - Etiqueta restaurantera"
+              className="w-full h-auto object-contain"
+              loading="lazy"
+            />
+          </a>
+          <div className="mt-3 flex items-center gap-3 rounded-xl bg-[#F7F8FA] px-3 py-3">
+            <span className="text-[56px] font-black leading-none">8</span>
+            <p className="text-sm font-bold uppercase leading-tight">
+              Fuerzas que están cambiando la industria restaurantera
+            </p>
+          </div>
+          <div className="mt-auto pt-4 rounded-2xl bg-[#111] text-white p-4">
+            <p className="text-base font-bold leading-tight mb-1">
+              Completa tu Search Rank
+            </p>
+            <p className="text-xs font-roman text-white/70 mb-3 leading-snug">
+              Sube tu perfil al 100% para maximizar visibilidad en buscadores e IAs.
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                restaurante
+                  ? navigate(`/formulario/${restaurante.slug}`)
+                  : navigate("/formulario")
+              }
+              className="w-full rounded-full bg-[#fff200] text-black font-bold text-sm py-2.5 hover:brightness-95"
+            >
+              Actualizar perfil
+            </button>
+          </div>
+        </CardShell>
       </div>
 
-      {/* Con la tarjeta ROI en el header, los anuncios van hasta abajo, a lo ancho. */}
-      {huecoBannerHeader && (
-        <div className="w-full px-3 mb-10">{centroMensajes}</div>
+      {/* ROI móvil + videos */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-4">
+        {!huecoBannerHeader && mostrarROI && (
+          <CardShell accent className="lg:col-span-4 !bg-black">
+            <p className="text-[13px] font-roman text-white/85 mb-3">
+              {fechaInscripcion ? (
+                <>
+                  Del{" "}
+                  {fechaInscripcion.toLocaleDateString(
+                    "es-MX",
+                    fechaInscripcion.getFullYear() === fechaActual.getFullYear()
+                      ? { day: "numeric", month: "long" }
+                      : { day: "numeric", month: "long", year: "numeric" },
+                  )}{" "}
+                  al{" "}
+                  {fechaActual.toLocaleDateString("es-MX", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </>
+              ) : (
+                <>
+                  Al{" "}
+                  {fechaActual.toLocaleDateString("es-MX", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </>
+              )}
+            </p>
+            <p className="text-xs uppercase tracking-wide text-white/60">Inversión</p>
+            <p className="text-3xl font-bold mb-4">{pesos(inversionTotal)}</p>
+            <p className="text-xs uppercase tracking-wide text-white/60">Conversión</p>
+            <div className="flex items-center gap-2 mb-2">
+              <p className="text-2xl font-bold">{pesos(conversionROI)}</p>
+              <button
+                type="button"
+                className="text-[11px] bg-white text-black rounded-full w-4 h-4"
+                onClick={() => setOpenTooltip("conversion")}
+              >
+                ?
+              </button>
+            </div>
+            <p className="text-xs uppercase tracking-wide text-white/60">Fidelización</p>
+            <div className="flex items-center gap-2 mb-2">
+              <p className="text-2xl font-bold">{pesos(fidelizacionROI)}</p>
+              <button
+                type="button"
+                className="text-[11px] bg-white text-black rounded-full w-4 h-4"
+                onClick={() => setOpenTooltip("fidelbench")}
+              >
+                ?
+              </button>
+            </div>
+            {gananciaROI > 0 && (
+              <div className="mt-3 pt-3 border-t border-white/20">
+                <p className="text-xs uppercase tracking-wide text-white/60">Ganancias</p>
+                <p className="text-3xl font-bold">{pesos(gananciaROI)}</p>
+              </div>
+            )}
+          </CardShell>
+        )}
+
+        <CardShell className={!huecoBannerHeader && mostrarROI ? "lg:col-span-4" : "lg:col-span-6"}>
+          <p className="text-[13px] font-bold uppercase tracking-wide mb-3">
+            Bienvenido
+          </p>
+          <video
+            src="https://residente.mx/fotos/videos/BIENVENIDOCLUBRESIDENTE.mp4"
+            controls
+            playsInline
+            preload="metadata"
+            className="w-full aspect-[4/3] bg-black rounded-xl"
+          />
+        </CardShell>
+        <CardShell className={!huecoBannerHeader && mostrarROI ? "lg:col-span-4" : "lg:col-span-6"}>
+          <p className="text-[13px] font-bold uppercase tracking-wide mb-3">
+            Saca provecho
+          </p>
+          <video
+            src="https://residente.mx/fotos/videos/SACARPROVECHO.mp4"
+            controls
+            playsInline
+            preload="metadata"
+            className="w-full aspect-[4/3] bg-black rounded-xl"
+          />
+        </CardShell>
+      </div>
+
+      {huecoBannerHeader && !loadingAnuncios && anuncios.length > 0 && (
+        <CardShell className="mb-4">
+          <p className="text-[13px] font-bold uppercase tracking-wide mb-3">
+            Centro de mensajes
+          </p>
+          {centroMensajes}
+        </CardShell>
+      )}
+
+      {huecoBannerHeader && !viewAsUserId && (
+        <div className="flex justify-end">
+          <button
+            onClick={handleLogout}
+            className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded-full transition-colors"
+          >
+            Cerrar Sesión
+          </button>
+        </div>
       )}
 
       {/* Modal para cupon ampliado */}

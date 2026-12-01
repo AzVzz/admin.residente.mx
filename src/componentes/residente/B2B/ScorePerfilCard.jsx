@@ -24,6 +24,7 @@ const ScorePerfilCard = ({
   onAyuda,
   onAyudaGeo,
   claseCaja = "w-60 border border-gray-800 p-3 mb-6",
+  mostrarIntroGeo = true,
 }) => {
   const navigate = useNavigate();
   const [abierto, setAbierto] = useState(false);
@@ -40,7 +41,7 @@ const ScorePerfilCard = ({
   const BotonAyuda = botonAyuda(onAyuda, "¿En qué beneficia completar el perfil?");
 
   // Encabezado GEO dentro de la caja (mismo borde)
-  const EncabezadoGeo = (
+  const EncabezadoGeo = mostrarIntroGeo ? (
     <>
       <p className="font-bold leading-tight text-xl mb-2">
         Solo con Residente tu sitio web puede ser tomado en cuenta por todas
@@ -53,7 +54,7 @@ const ScorePerfilCard = ({
         Aquí tu propio indicador de viabilidad:
       </p>
     </>
-  );
+  ) : null;
 
   // Slide TOTAL: resumen compacto de todos los restaurantes
   if (!restaurante) {
