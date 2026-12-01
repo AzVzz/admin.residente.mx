@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Sparkline } from "./B2BUiCards";
 
 // Boost forzado de métricas (pedido comercial).
@@ -61,6 +62,8 @@ const MiniRing = ({ value, max = 100, color = "#111", size = 44 }) => {
   );
 };
 
+const RankingPlacement = ({ target, children }) => target ? createPortal(children, target) : children;
+
 const MetricasRestaurante = ({
   esTotal = false,
   restaurante = null,
@@ -69,6 +72,8 @@ const MetricasRestaurante = ({
   todosLosRestaurantes = [],
   todosLosCupones = [],
   chatbotStats = null,
+  rankingTarget = null,
+  rankingExternal = false,
 }) => {
   const [notasOrden, setNotasOrden] = useState("vistas");
   const [notasExpandidas, setNotasExpandidas] = useState(false);
@@ -235,26 +240,31 @@ const MetricasRestaurante = ({
   return (
     <div className="space-y-3">
       {/* Cabecera + 2 sub-cards */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-xl bg-[#F7F8FA] px-3 py-3">
-          <p className="text-[12px] text-neutral-500 font-roman">Vistas totales</p>
-          <p className="text-[28px] font-bold tabular-nums leading-none mt-1">
-            {fmt(alcanceVistas)}
-          </p>
-          {chatbotAlcanceVistas > 0 && (
-            <p className="text-[11px] text-neutral-400 mt-1">
-              +{fmt(chatbotAlcanceVistas)} chatbot
+      {/* Mismo diseño que las tarjetitas de afuera (burbuja blanca con ícono) */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-white border border-black/5 shadow-[0_8px_24px_rgba(15,23,42,0.06)] px-4 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[15px] text-neutral-500 font-roman">Vistas totales</p>
+            <p className="text-[34px] font-semibold tabular-nums leading-none mt-1">
+              {fmt(alcanceVistas)}
             </p>
-          )}
+            <p className="text-[14px] text-neutral-500 font-roman mt-1.5">
+              {chatbotAlcanceVistas > 0
+                ? `+${fmt(chatbotAlcanceVistas)} chatbot`
+                : "Directorio + notas + descuentos"}
+            </p>
+          </div>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-base">◎</span>
         </div>
-        <div className="rounded-xl bg-[#F7F8FA] px-3 py-3">
-          <p className="text-[12px] text-neutral-500 font-roman">Clicks totales</p>
-          <p className="text-[28px] font-bold tabular-nums leading-none mt-1">
-            {fmt(alcanceClicks)}
-          </p>
-          <p className="text-[12px] text-neutral-500 mt-1 font-roman">
-            CTR {ctr}%
-          </p>
+        <div className="rounded-2xl bg-white border border-black/5 shadow-[0_8px_24px_rgba(15,23,42,0.06)] px-4 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[15px] text-neutral-500 font-roman">Clicks totales</p>
+            <p className="text-[34px] font-semibold tabular-nums leading-none mt-1">
+              {fmt(alcanceClicks)}
+            </p>
+            <p className="text-[14px] text-neutral-500 font-roman mt-1.5">CTR {ctr}%</p>
+          </div>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-base">→</span>
         </div>
       </div>
 
@@ -269,7 +279,7 @@ const MetricasRestaurante = ({
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-[14px] font-bold leading-tight">
                     {c.label}{" "}
-                    <span className="font-roman font-normal text-neutral-500 text-[12px]">
+                    <span className="font-roman font-normal text-neutral-500 text-[15px]">
                       {c.key === "dir" ? (
                         esTotal ? (
                           tituloDirectorio
@@ -288,16 +298,16 @@ const MetricasRestaurante = ({
                       )}
                     </span>
                   </p>
-                  <span className="text-[13px] font-bold tabular-nums text-neutral-700 shrink-0">
+                  <span className="text-[16px] font-bold tabular-nums text-neutral-700 shrink-0">
                     {pct}%
                   </span>
                 </div>
-                <p className="text-[12px] font-roman text-neutral-500 mt-0.5">
-                  <strong className="text-neutral-900 tabular-nums text-[13px]">
+                <p className="text-[15px] font-roman text-neutral-500 mt-0.5">
+                  <strong className="text-neutral-900 tabular-nums text-[16px]">
                     {fmt(c.vistas)}
                   </strong>{" "}
                   v ·{" "}
-                  <strong className="text-neutral-900 tabular-nums text-[13px]">
+                  <strong className="text-neutral-900 tabular-nums text-[16px]">
                     {fmt(c.clicks)}
                   </strong>{" "}
                   cl
@@ -318,7 +328,7 @@ const MetricasRestaurante = ({
       </div>
 
       {!esTotal && restaurante?.created_at && (
-        <p className="text-[11px] text-neutral-400 leading-none">
+        <p className="text-[14px] text-neutral-400 leading-none">
           {(() => {
             const d = new Date(restaurante.created_at);
             const meses = [
@@ -348,12 +358,14 @@ const MetricasRestaurante = ({
       />
 
       {/* Ranking notas/cupones detrás de "Ver ranking" */}
-      {(notasParaListar.length > 0 || cuponesParaSumar.length > 0) && (
-        <div>
+      {(notasParaListar.length > 0 || cuponesParaSumar.length > 0) && (!rankingExternal || rankingTarget) && (
+        <RankingPlacement target={rankingTarget}>
+        <div className={rankingExternal ? "rounded-2xl border border-black/5 bg-white p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)]" : ""}>
+          {!rankingExternal && (
           <button
             type="button"
             onClick={() => setRankingAbierto((v) => !v)}
-            className="text-[13px] text-neutral-500 hover:text-black underline"
+            className="cursor-pointer text-[16px] text-neutral-500 hover:text-black underline"
           >
             {rankingAbierto
               ? "Ocultar ranking"
@@ -367,9 +379,10 @@ const MetricasRestaurante = ({
                     : ""
                 }`}
           </button>
+          )}
 
-          {rankingAbierto && (
-            <div className="mt-3 space-y-3">
+          {(rankingExternal || rankingAbierto) && (
+            <div className={rankingExternal ? "space-y-3" : "mt-3 space-y-3"}>
               {notasParaListar.length > 0 && (() => {
                 const visibles = notasExpandidas
                   ? notasOrdenadas
@@ -417,7 +430,7 @@ const MetricasRestaurante = ({
                             key={key}
                             type="button"
                             onClick={() => setNotasOrden(key)}
-                            className={`text-[12px] px-2.5 py-1 rounded-full border transition-colors ${
+                            className={`text-[15px] px-2.5 py-1 rounded-full border transition-colors ${
                               notasOrden === key
                                 ? "bg-black text-white border-black"
                                 : "bg-white text-gray-500 border-gray-300"
@@ -438,7 +451,7 @@ const MetricasRestaurante = ({
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
-                            <p className="text-[11px] uppercase tracking-widest text-white/50">
+                            <p className="text-[14px] uppercase tracking-widest text-white/50">
                               Top nota
                             </p>
                             <p className="text-[18px] font-bold leading-snug line-clamp-3 mt-1">
@@ -482,18 +495,18 @@ const MetricasRestaurante = ({
                               className="rounded-2xl border border-black/5 bg-white px-3.5 py-3 hover:bg-neutral-50 transition flex flex-col h-full"
                             >
                               <div className="flex items-center justify-between gap-1 mb-2">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black text-white text-[13px] font-bold">
+                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black text-white text-[16px] font-bold">
                                   {idx}
                                 </span>
-                                <span className="text-[11px] tabular-nums text-neutral-400">
+                                <span className="text-[14px] tabular-nums text-neutral-400">
                                   {fechaDe(nota) || ""}
                                 </span>
                               </div>
                               <p className="text-[14px] font-bold leading-snug line-clamp-3 text-black flex-1">
                                 {nota.titulo}
                               </p>
-                              <p className="text-[12px] tabular-nums font-roman text-neutral-600 mt-2">
-                                <strong className="text-black text-[13px]">
+                              <p className="text-[15px] tabular-nums font-roman text-neutral-600 mt-2">
+                                <strong className="text-black text-[16px]">
                                   {fmt(nota.vistas || 0)}
                                 </strong>{" "}
                                 v · {fmt(nota.clicks || 0)} cl
@@ -524,13 +537,13 @@ const MetricasRestaurante = ({
                               rel="noopener noreferrer"
                               className="flex items-center gap-3 rounded-xl bg-[#F7F8FA] px-3 py-2.5 hover:bg-neutral-100 transition"
                             >
-                              <span className="shrink-0 text-[13px] font-bold tabular-nums text-neutral-400 w-5">
+                              <span className="shrink-0 text-[16px] font-bold tabular-nums text-neutral-400 w-5">
                                 {idx}
                               </span>
-                              <p className="min-w-0 flex-1 text-[13px] font-medium leading-snug line-clamp-2">
+                              <p className="min-w-0 flex-1 text-[16px] font-medium leading-snug line-clamp-2">
                                 {nota.titulo}
                               </p>
-                              <span className="shrink-0 text-[12px] tabular-nums text-neutral-500 font-roman">
+                              <span className="shrink-0 text-[15px] tabular-nums text-neutral-500 font-roman">
                                 {fmt(nota.vistas || 0)}v
                               </span>
                             </a>
@@ -543,7 +556,7 @@ const MetricasRestaurante = ({
                       <button
                         type="button"
                         onClick={() => setNotasExpandidas((v) => !v)}
-                        className="text-[13px] text-neutral-500 hover:text-black underline"
+                        className="cursor-pointer text-[16px] text-neutral-500 hover:text-black underline"
                       >
                         {notasExpandidas
                           ? "Ver menos"
@@ -574,7 +587,7 @@ const MetricasRestaurante = ({
                       <div className="rounded-2xl bg-[#fff200] px-4 py-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-[11px] uppercase tracking-widest text-black/50">
+                            <p className="text-[14px] uppercase tracking-widest text-black/50">
                               Top cupón
                             </p>
                             <p className="text-[18px] font-bold leading-snug line-clamp-2 mt-1">
@@ -608,10 +621,10 @@ const MetricasRestaurante = ({
                             key={c.id}
                             className="flex items-center justify-between gap-3 rounded-xl border border-black/5 bg-white px-3 py-2.5"
                           >
-                            <p className="min-w-0 flex-1 text-[13px] font-bold leading-snug line-clamp-2">
+                            <p className="min-w-0 flex-1 text-[16px] font-bold leading-snug line-clamp-2">
                               {labelDe(c)}
                             </p>
-                            <p className="shrink-0 text-[12px] tabular-nums text-neutral-500 font-roman">
+                            <p className="shrink-0 text-[15px] tabular-nums text-neutral-500 font-roman">
                               {fmt(c.views || 0)} v · {fmt(c.clicks || 0)} cl
                             </p>
                           </div>
@@ -624,6 +637,7 @@ const MetricasRestaurante = ({
             </div>
           )}
         </div>
+        </RankingPlacement>
       )}
     </div>
   );

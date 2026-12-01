@@ -10,7 +10,7 @@ export const CardShell = ({
 }) => (
   <Tag
     onClick={onClick}
-    className={`rounded-2xl p-5 shadow-[0_8px_24px_rgba(15,23,42,0.06)] ${
+    className={`rounded-2xl p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06)] ${
       accent
         ? "bg-black text-white"
         : "bg-white text-neutral-900 border border-black/5"
@@ -71,7 +71,7 @@ export const GaugeRing = ({ value = 0, label = "Perfil" }) => {
   const half = c / 2;
   const dash = (pct / 100) * half;
   return (
-    <div className="relative mx-auto w-[160px] h-[96px]">
+    <div className="relative mx-auto w-[190px] h-[114px]">
       <svg viewBox="0 0 140 84" className="w-full h-full">
         <path
           d="M 16 76 A 54 54 0 0 1 124 76"
@@ -90,8 +90,8 @@ export const GaugeRing = ({ value = 0, label = "Perfil" }) => {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-end pb-1">
-        <span className="text-3xl font-bold leading-none tabular-nums">{Math.round(pct)}%</span>
-        <span className="text-[11px] uppercase tracking-wide text-neutral-500 mt-1">{label}</span>
+        <span className="text-[36px] font-bold leading-none tabular-nums">{Math.round(pct)}%</span>
+        <span className="text-[14px] uppercase tracking-wide text-neutral-500 mt-1">{label}</span>
       </div>
     </div>
   );
@@ -106,38 +106,38 @@ export const StatCard = ({
   chart = null,
   icon = null,
 }) => (
-  <CardShell accent={accent} className="flex flex-col gap-3 min-h-[132px]">
-    <div className="flex items-start justify-between gap-3">
-      <div>
-        <p className={`text-[12px] font-roman ${accent ? "text-white/70" : "text-neutral-500"}`}>
-          {label}
+  // Compacto: datos a la izquierda y gráfica/ícono a la derecha, en un renglón,
+  // para no dejar espacio vacío dentro del cuadro.
+  <CardShell accent={accent} className="flex items-center justify-between gap-4 !py-3">
+    <div className="min-w-0">
+      <p className={`text-[15px] font-roman ${accent ? "text-white/70" : "text-neutral-500"}`}>
+        {label}
+      </p>
+      <p className="text-[34px] font-semibold leading-none mt-1 tabular-nums">{value}</p>
+      {hint ? (
+        <p className={`text-[14px] font-roman mt-1.5 leading-snug ${accent ? "text-white/65" : "text-neutral-500"}`}>
+          {hint}
         </p>
-        <p className="text-[28px] font-bold leading-none mt-1 tabular-nums">{value}</p>
-        {hint ? (
-          <p className={`text-[11px] font-roman mt-2 leading-snug ${accent ? "text-white/65" : "text-neutral-500"}`}>
-            {hint}
-          </p>
-        ) : null}
-      </div>
-      {icon}
+      ) : null}
     </div>
-    {chart}
+    {/* La gráfica llena el espacio que sobra a la derecha */}
+    <div className="flex-1 min-w-[36px] max-w-[220px] flex items-center justify-end">{chart || icon}</div>
   </CardShell>
 );
 
 /** Acción principal (Página web, Noticias, etc.). */
+// Mezcla: tarjeta redondeada de Chris (2 columnas, número en bolita) con el
+// estilo de botón negro del dashboard anterior (fondo negro, título blanco en
+// mayúsculas y sombra).
 export const ActionTile = ({ n, label, title, onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className="group text-left rounded-2xl bg-white border border-black/5 p-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.1)] transition"
+    className="group cursor-pointer text-center rounded-2xl bg-[#D2D3D6] text-neutral-900 border border-black/5 px-3 py-2 shadow-[0_4px_10px_rgba(15,23,42,0.12)] motion-safe:hover:scale-[1.06] motion-safe:active:scale-[0.97] hover:shadow-[0_8px_22px_rgba(15,23,42,0.08)] transition-all duration-200 ease-out"
   >
-    <p className="text-[11px] uppercase tracking-wide text-neutral-500 font-roman mb-2">
-      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black text-white text-[10px] font-bold mr-1.5">
-        {n}
-      </span>
+    <p className="flex items-center justify-center text-[15px] font-roman text-black mb-0 leading-none">
       {label}
     </p>
-    <p className="text-xl font-bold leading-tight group-hover:underline">{title}</p>
+    <p className="text-[20px] font-semibold leading-none mt-0.5">{title}</p>
   </button>
 );

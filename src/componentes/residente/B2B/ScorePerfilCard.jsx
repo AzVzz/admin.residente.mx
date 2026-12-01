@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { normalizeFromApi, computeScore } from "../../utils/restaurantScore";
 
 const colorBarra = (score) =>
-  score >= 80 ? "bg-green-500" : score >= 50 ? "bg-yellow-400" : "bg-red-400";
+  score >= 80 ? "bg-green-500" : score >= 50 ? "bg-[#fff200]" : "bg-red-400";
 
 const Barra = ({ score }) => (
   <div className="w-full bg-gray-100 rounded-full h-2">
@@ -24,6 +24,7 @@ const ScorePerfilCard = ({
   onAyuda,
   onAyudaGeo,
   claseCaja = "w-60 border border-gray-800 p-3 mb-6",
+  compacto = false,
   mostrarIntroGeo = true,
 }) => {
   const navigate = useNavigate();
@@ -95,6 +96,33 @@ const ScorePerfilCard = ({
   return (
     <div className={claseCaja}>
       {EncabezadoGeo}
+      {compacto ? (
+        // Versión corta: solo el botón "Completar perfil" con su ? y Pendientes abajo.
+        <div className="flex flex-col items-center gap-2">
+          <div className="relative flex items-center">
+            <button
+              type="button"
+              onClick={() => navigate(`/formulario/${restaurante.slug}`)}
+              className="w-[186px] cursor-pointer rounded-xl bg-[#D2D3D6] text-neutral-900 border border-black/5 shadow-[0_4px_10px_rgba(15,23,42,0.12)] font-semibold text-[15px] px-4 py-1.5 motion-safe:hover:scale-[1.06] motion-safe:active:scale-[0.97] transition-transform duration-200 ease-out"
+            >
+              {score >= 100 ? "Edita tu perfil" : "Completa tu perfil"}
+            </button>
+          </div>
+          {/* Pendientes al centro y el ? a la derecha, en el mismo renglón */}
+          <div className="relative flex w-[186px] items-center justify-center min-h-[20px]">
+            {faltantes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setAbierto(!abierto)}
+                className="text-[14px] underline"
+              >
+                {abierto ? "Ocultar" : `Pendientes (${faltantes.length})`}
+              </button>
+            )}
+            <span className="absolute right-[28px]">{BotonAyuda}</span>
+          </div>
+        </div>
+      ) : (
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <p className="font-bold uppercase text-sm">
@@ -124,6 +152,7 @@ const ScorePerfilCard = ({
           </button>
         </div>
       </div>
+      )}
 
 
       {score >= 100 && (
