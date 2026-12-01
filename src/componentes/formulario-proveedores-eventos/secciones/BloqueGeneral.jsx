@@ -47,7 +47,8 @@ export default function BloqueGeneral() {
           namePreview="logo_preview"
           label="Logotipo"
           required
-          hint="Imagen cuadrada preferible"
+          accept="image/jpeg,image/png,image/webp"
+          hint="Imagen cuadrada preferible · JPG/PNG/WebP · máx. 10 MB"
         />
         <CampoTexto
           name="anio_fundacion"
@@ -175,12 +176,14 @@ export default function BloqueGeneral() {
           namePreview="foto_principal_preview"
           label="Fotografía principal del micrositio"
           required
+          accept="image/jpeg,image/png,image/webp"
+          hint="JPG/PNG/WebP · máx. 10 MB"
         />
         <div>
           <Label>Galería (hasta 12 fotografías)</Label>
           <input
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             className="block w-full text-sm"
             onChange={(e) => {
@@ -188,6 +191,9 @@ export default function BloqueGeneral() {
               setValue("galeria_files", files, { shouldDirty: true });
             }}
           />
+          <p className="text-xs text-neutral-400 mt-1">
+            JPG/PNG/WebP · máx. 10 MB c/u · hasta 12
+          </p>
           {(galeria.length > 0 || galeriaFiles.length > 0) && (
             <p className="text-xs text-neutral-500 mt-1">
               {galeria.length} en servidor
@@ -201,6 +207,7 @@ export default function BloqueGeneral() {
           namePreview="catalogo_pdf"
           label="Catálogo o presentación comercial (PDF)"
           accept="application/pdf"
+          hint="PDF · máx. 12 MB"
         />
         <CampoSiNo
           name="acepta_veracidad"

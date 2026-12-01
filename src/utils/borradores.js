@@ -70,6 +70,8 @@ const tieneContenido = (data) => {
   if (typeof data.titulo === "string" && data.titulo.trim()) return true;
   if (typeof data.nombre_restaurante === "string" && data.nombre_restaurante.trim())
     return true;
+  if (typeof data.nombre_comercial === "string" && data.nombre_comercial.trim())
+    return true;
   if (stripHtml(data.contenido)) return true;
   if (stripHtml(data.descripcion)) return true;
 

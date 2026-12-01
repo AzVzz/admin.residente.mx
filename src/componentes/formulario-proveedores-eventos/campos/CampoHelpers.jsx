@@ -214,7 +214,12 @@ export function CampoArchivo({
           }
         }}
       />
-      {hint ? <p className="text-xs text-neutral-400 mt-1">{hint}</p> : null}
+      <p className="text-xs text-neutral-400 mt-1">
+        {hint ||
+          (accept.includes("pdf")
+            ? "PDF · máx. 12 MB"
+            : "JPG, PNG o WebP · máx. 10 MB")}
+      </p>
     </div>
   );
 }

@@ -93,46 +93,84 @@ export async function proveedorPorSlug(slug, { preview = false } = {}) {
   return res.json();
 }
 
+function mensajeErrorHttp(res, body, fallback) {
+  if (res.status === 413) {
+    return "Los archivos son demasiado pesados. Usa imágenes más ligeras (JPG/PNG/WebP) o súbelas de una en una.";
+  }
+  return (
+    body?.validationErrors?.join(" | ") ||
+    body?.error ||
+    body?.details ||
+    fallback
+  );
+}
+
+function mensajeErrorRed(err, fallback) {
+  const raw = String(err?.message || err || "");
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) {
+    return "No se pudo conectar con el servidor al guardar (a menudo por archivos muy pesados). Reduce el tamaño de las fotos o el PDF e inténtalo de nuevo.";
+  }
+  return raw || fallback;
+}
+
+async function parseJsonSafe(res) {
+  try {
+    return await res.json();
+  } catch {
+    return {};
+  }
+}
+
 export async function proveedorCrear(token, payload) {
-  const res = await fetch(BASE, {
-    method: "POST",
-    headers: authHeaders(token),
-    body: JSON.stringify(payload),
-  });
-  const body = await res.json().catch(() => ({}));
+  let res;
+  try {
+    res = await fetch(BASE, {
+      method: "POST",
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    throw new Error(mensajeErrorRed(err, "Error al crear"));
+  }
+  const body = await parseJsonSafe(res);
   if (!res.ok) {
-    const msg = body.validationErrors?.join(" | ") || body.error || "Error al crear";
-    throw new Error(msg);
+    throw new Error(mensajeErrorHttp(res, body, "Error al crear"));
   }
   return body;
 }
 
 export async function proveedorActualizar(token, idOrSlug, payload) {
-  const res = await fetch(`${BASE}/${encodeURIComponent(idOrSlug)}`, {
-    method: "PUT",
-    headers: authHeaders(token),
-    body: JSON.stringify(payload),
-  });
-  const body = await res.json().catch(() => ({}));
+  let res;
+  try {
+    res = await fetch(`${BASE}/${encodeURIComponent(idOrSlug)}`, {
+      method: "PUT",
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    throw new Error(mensajeErrorRed(err, "Error al actualizar"));
+  }
+  const body = await parseJsonSafe(res);
   if (!res.ok) {
-    const msg =
-      body.validationErrors?.join(" | ") || body.error || "Error al actualizar";
-    throw new Error(msg);
+    throw new Error(mensajeErrorHttp(res, body, "Error al actualizar"));
   }
   return body;
 }
 
 export async function proveedorToggleStatus(token, id, status) {
-  const res = await fetch(`${BASE}/${id}/status`, {
-    method: "PATCH",
-    headers: authHeaders(token),
-    body: JSON.stringify({ status }),
-  });
-  const body = await res.json().catch(() => ({}));
+  let res;
+  try {
+    res = await fetch(`${BASE}/${id}/status`, {
+      method: "PATCH",
+      headers: authHeaders(token),
+      body: JSON.stringify({ status }),
+    });
+  } catch (err) {
+    throw new Error(mensajeErrorRed(err, "Error al cambiar status"));
+  }
+  const body = await parseJsonSafe(res);
   if (!res.ok) {
-    const msg =
-      body.validationErrors?.join(" | ") || body.error || "Error al cambiar status";
-    throw new Error(msg);
+    throw new Error(mensajeErrorHttp(res, body, "Error al cambiar status"));
   }
   return body;
 }
@@ -169,11 +207,30 @@ export async function enviarCotizacion(idOrSlug, payload) {
 }
 
 export async function proveedorSubirMedia(token, id, formData) {
-  const res = await fetch(`${BASE}/${id}/media`, {
-    method: "POST",
-    headers: authHeaders(token, false),
-    body: formData,
-  });
-  if (!res.ok) throw new Error("Error al subir archivos");
-  return res.json();
+  let res;
+  try {
+    res = await fetch(`${BASE}/${id}/media`, {
+      method: "POST",
+      headers: authHeaders(token, false),
+      body: formData,
+    });
+  } catch (err) {
+    throw new Error(
+      mensajeErrorRed(
+        err,
+        "Error de archivo: no se pudieron subir las imágenes o el PDF"
+      )
+    );
+  }
+  const body = await parseJsonSafe(res);
+  if (!res.ok) {
+    throw new Error(
+      mensajeErrorHttp(
+        res,
+        body,
+        "Error de archivo: no se pudieron subir las imágenes o el PDF"
+      )
+    );
+  }
+  return body;
 }

@@ -11,12 +11,76 @@ import {
 } from "./constantesProveedorEventos";
 import BloqueGeneral from "./secciones/BloqueGeneral";
 import EspecializadoPorCategoria from "./secciones/EspecializadoPorCategoria";
-import { fileToBase64 } from "./campos/CampoHelpers";
 import {
   proveedorCrear,
   proveedorActualizar,
+  proveedorSubirMedia,
+  proveedorToggleStatus,
   mediaUrl,
 } from "../api/proveedoresEventosApi";
+
+const MAX_IMG_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_PDF_BYTES = 12 * 1024 * 1024; // 12 MB
+const IMG_OK = /^(image\/(jpeg|jpg|png|webp|gif))$/i;
+
+function validarArchivos(values) {
+  const errores = [];
+  const checkImg = (file, label) => {
+    if (!file) return;
+    if (!IMG_OK.test(file.type || "")) {
+      errores.push(
+        `${label}: formato no soportado (${file.type || "desconocido"}). Usa JPG, PNG o WebP.`
+      );
+    }
+    if (file.size > MAX_IMG_BYTES) {
+      errores.push(
+        `${label}: pesa ${(file.size / 1024 / 1024).toFixed(1)} MB (máx. 10 MB).`
+      );
+    }
+  };
+  checkImg(values.logo_file, "Logotipo");
+  checkImg(values.foto_principal_file, "Fotografía principal");
+  if (Array.isArray(values.galeria_files)) {
+    values.galeria_files.forEach((f, i) => checkImg(f, `Galería #${i + 1}`));
+  }
+  const pdf = values.catalogo_pdf_file;
+  if (pdf) {
+    if (pdf.type && pdf.type !== "application/pdf") {
+      errores.push("El catálogo debe ser un PDF.");
+    }
+    if (pdf.size > MAX_PDF_BYTES) {
+      errores.push(
+        `PDF: pesa ${(pdf.size / 1024 / 1024).toFixed(1)} MB (máx. 12 MB).`
+      );
+    }
+  }
+  return errores;
+}
+
+function armarFormDataMedia(values) {
+  const fd = new FormData();
+  let tiene = false;
+  if (values.logo_file) {
+    fd.append("logo", values.logo_file);
+    tiene = true;
+  }
+  if (values.foto_principal_file) {
+    fd.append("foto_principal", values.foto_principal_file);
+    tiene = true;
+  }
+  if (Array.isArray(values.galeria_files)) {
+    for (const f of values.galeria_files.slice(0, 12)) {
+      if (!f) continue;
+      fd.append("galeria", f);
+      tiene = true;
+    }
+  }
+  if (values.catalogo_pdf_file) {
+    fd.append("catalogo_pdf", values.catalogo_pdf_file);
+    tiene = true;
+  }
+  return tiene ? fd : null;
+}
 
 function mapProveedorToForm(p) {
   if (!p) return defaultValuesProveedor;
@@ -85,6 +149,14 @@ export default function FormularioProveedorEventos({ proveedor, esEdicion }) {
     setError(null);
     setOkMsg(null);
     try {
+      const problemasArchivo = validarArchivos(values);
+      if (problemasArchivo.length) {
+        throw new Error(problemasArchivo.join(" "));
+      }
+
+      // 1) Guardar datos en JSON liviano (sin base64).
+      // 2) Subir archivos por multipart a /media (evita Failed to fetch por payload gigante).
+      // 3) Si pide publicar, cambiar status después de tener foto.
       const payload = {
         nombre_comercial: values.nombre_comercial,
         anio_fundacion: values.anio_fundacion,
@@ -106,37 +178,28 @@ export default function FormularioProveedorEventos({ proveedor, esEdicion }) {
         url_logo: values.url_logo || undefined,
         foto_principal: values.foto_principal || undefined,
         galeria: values.galeria || [],
-        catalogo_pdf: values.catalogo_pdf || undefined,
+        catalogo_pdf:
+          typeof values.catalogo_pdf === "string" &&
+          !values.catalogo_pdf.startsWith("blob:")
+            ? values.catalogo_pdf
+            : undefined,
+        status: 0,
       };
-
-      if (values.logo_file) {
-        payload.logo_base64 = await fileToBase64(values.logo_file);
-      }
-      if (values.foto_principal_file) {
-        payload.foto_principal_base64 = await fileToBase64(
-          values.foto_principal_file
-        );
-      }
-      if (values.catalogo_pdf_file) {
-        payload.catalogo_pdf_base64 = await fileToBase64(
-          values.catalogo_pdf_file
-        );
-      }
-      if (Array.isArray(values.galeria_files) && values.galeria_files.length) {
-        payload.galeria_base64 = await Promise.all(
-          values.galeria_files.map((f) => fileToBase64(f))
-        );
-      }
-
-      if (publicar && usuario?.rol === "residente") {
-        payload.status = 1;
-      }
 
       let saved;
       if (esEdicion && proveedor?.slug) {
         saved = await proveedorActualizar(token, proveedor.slug, payload);
       } else {
         saved = await proveedorCrear(token, payload);
+      }
+
+      const formData = armarFormDataMedia(values);
+      if (formData && saved?.id) {
+        saved = await proveedorSubirMedia(token, saved.id, formData);
+      }
+
+      if (publicar && usuario?.rol === "residente" && saved?.id) {
+        saved = await proveedorToggleStatus(token, saved.id, 1);
       }
 
       limpiar();
