@@ -1707,13 +1707,13 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
             </div>
             <p className="px-3 pt-1 pb-2 flex items-start gap-1.5 text-left uppercase text-[11px] font-semibold leading-tight text-neutral-800 min-h-[2.5em]"><span aria-hidden="true" className="shrink-0 inline-flex h-[27px] w-6 items-center justify-center overflow-visible text-black"><svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0 fill-current"><path d="M7 4.5v15l12-7.5z" /></svg></span><span>Conoce las fallas que ahuyentan a tus clientes.</span></p>
           </a>
-          <div className="mt-3 relative mx-auto flex min-h-[92px] w-[97%] shrink-0 flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)]">
+          <a href={`${import.meta.env.BASE_URL}dashboardb2b/crisis-restaurantera`} target="_blank" rel="noopener noreferrer" aria-label="8 fuerzas que están cambiando la industria restaurantera" className="mt-3 relative mx-auto flex min-h-[92px] w-[97%] shrink-0 flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)] motion-safe:hover:scale-[1.04] motion-safe:active:scale-[0.97] transition-all duration-200 ease-out">
             <div className="flex h-[44px] mt-1.5 items-center justify-center gap-2 px-4">
               <span className="shrink-0 text-[42px] font-semibold leading-none text-black">8</span>
               <p className="font-bebas font-normal uppercase leading-none text-black text-[18px] !leading-[0.95]">Fuerzas que están cambiando<br />la industria restaurantera</p>
             </div>
             <p className="px-3 pt-1 pb-2 flex items-start gap-1.5 text-left uppercase text-[11px] font-semibold leading-tight text-neutral-800 min-h-[2.5em]"><span aria-hidden="true" className="shrink-0 inline-flex h-[27px] w-6 items-center justify-center overflow-visible text-black"><svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0 fill-current"><path d="M7 4.5v15l12-7.5z" /></svg></span><span>Conoce qué hay detrás de la crisis restaurantera de NL.</span></p>
-          </div>
+          </a>
           <div className="mt-3 relative mx-auto flex min-h-[92px] w-[97%] shrink-0 flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)]">
             <div className="flex h-[38px] mt-1.5 translate-y-[10px] items-baseline justify-center gap-2 px-4 leading-none">
               <p className="whitespace-nowrap font-bebas font-normal uppercase leading-none text-black text-[28px]">Tendencias</p>
@@ -2083,7 +2083,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
           onClick={() => setOpenTooltip(null)}
         >
           <div
-            role="dialog" aria-modal="true" aria-label="Información del dashboard" className="relative bg-white rounded-lg px-6 pb-5 pt-10 w-full max-w-[600px] max-h-[calc(100dvh-2rem)] overflow-y-auto z-[9999] leading-relaxed text-center"
+            role="dialog" aria-modal="true" aria-label="Información del dashboard" className={`relative bg-white rounded-lg px-6 pb-5 pt-10 w-full ${openTooltip === "trafico-club" ? "max-w-[900px]" : "max-w-[600px]"} max-h-[calc(100dvh-2rem)] overflow-y-auto z-[9999] leading-relaxed text-center`}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -2323,6 +2323,13 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
                     Ver reporte PDF
                   </a>
                 )}
+                <video
+                  src="https://residente.mx/fotos/videos/Comercial%2001.mp4"
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="mt-4 w-full max-h-[65vh] rounded-xl bg-black"
+                />
               </>
             )}
             {openTooltip === "trafico-web" && (

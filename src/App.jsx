@@ -290,6 +290,7 @@ const FormularioRevistaBannerNueva = lazy(
   () =>
     import("./componentes/residente/componentes/compFormularioMain/FormularioRevistaBanner"),
 );
+const CrisisRestaurantera = lazy(() => import("./componentes/residente/B2B/CrisisRestaurantera"));
 const B2BDashboard = lazy(
   () => import("./componentes/residente/B2B/B2BDashboard"),
 );
@@ -430,7 +431,8 @@ function App() {
   const isClienteMediaDash = location.pathname.startsWith("/dashboard-cliente");
   const isFisl =
     location.pathname === "/fisl" ||
-    location.pathname.startsWith("/crisis-restaurantera");
+    location.pathname.startsWith("/crisis-restaurantera") ||
+    location.pathname === "/dashboardb2b/crisis-restaurantera";
 
   return (
     <DataProvider>
@@ -1226,6 +1228,9 @@ function App() {
                   </B2BRoute>
                 }
               />
+
+              {/* Videos de Crisis restaurantera (botón «8 fuerzas» del dashboard) */}
+              <Route path="/dashboardb2b/crisis-restaurantera" element={<CrisisRestaurantera />} />
 
               {/* Vista de superadmin para inspeccionar el dashboard de un cliente B2B */}
               <Route
