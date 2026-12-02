@@ -1478,52 +1478,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
       )}
 
       {/* A, B, C primero */}
-      <div className="grid grid-cols-1 lg:grid-cols-[180px_239px_repeat(3,minmax(0,1fr))] gap-4 mb-4 items-stretch [container-type:inline-size]">
-          <CardShell className="flex h-full min-w-0 flex-col items-center gap-3 self-stretch text-center">
-            <div className="h-16 w-16 shrink-0 rounded-full bg-neutral-200 overflow-hidden ring-4 ring-[#fff200]/40">
-              {restaurante?.url_logo || restaurante?.imagenes?.[0]?.src ? (
-                <img
-                  src={
-                    (restaurante.url_logo || restaurante.imagenes[0].src).startsWith(
-                      "http",
-                    )
-                      ? restaurante.url_logo || restaurante.imagenes[0].src
-                      : `${imgApi}${restaurante.url_logo || restaurante.imagenes[0].src}`
-                  }
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="h-full w-full flex items-center justify-center text-xl font-bold">
-                  {(nombreSaludo || "R").charAt(0).toUpperCase()}
-                </div>
-              )}
-            </div>
-            <div className="min-w-0 w-full">
-            <p className="font-bold text-[19px] leading-tight">
-              {b2bUser?.nombre_responsable ||
-                b2bUser?.nombre_responsable_restaurante ||
-                "Cliente B2B"}
-            </p>
-            <p className="text-[16px] font-roman text-neutral-500 mt-1 break-all">
-              {b2bUser?.correo || usuario?.nombre_usuario || "—"}
-            </p>
-            </div>
-            <div className="grid grid-cols-1 gap-4 text-center">
-              <div>
-                <p className="text-[22px] font-bold tabular-nums">{restaurantes.length}</p>
-                <p className="text-[16px] uppercase text-neutral-500">Sitios</p>
-              </div>
-              <div>
-                <p className="text-[22px] font-bold tabular-nums">{scoreActivo}%</p>
-                <p className="text-[16px] uppercase text-neutral-500">Perfil</p>
-              </div>
-              <div>
-                <p className="text-[22px] font-bold tabular-nums">{cupones?.length || 0}</p>
-                <p className="text-[16px] uppercase text-neutral-500">Cupones</p>
-              </div>
-            </div>
-          </CardShell>
+      <div className="grid grid-cols-1 lg:grid-cols-[239px_repeat(3,minmax(0,1fr))] gap-4 mb-4 items-stretch [container-type:inline-size]">
         <div className="flex gap-4 items-stretch lg:contents">
           <CardShell className="h-full flex flex-col w-fit !px-3">
             {/* Título A con la R; botones con las tarjetas de Chris */}
@@ -1533,7 +1488,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
                 <img src={`${import.meta.env.BASE_URL}food-drink-media-logo-negro.png`} alt="Food Drink Media" className="h-auto max-h-8 w-[180px] max-w-full object-contain" />
               </div>
             </div>
-            <div className="flex w-[215px] flex-col gap-5 [&>button]:w-[200px] [&>button]:self-center">
+            <div className="flex w-[215px] flex-col gap-3 [&>button]:w-[200px] [&>button]:self-center">
               <ActionTile
                 n={1}
                 label="Actualiza fácil tu"
@@ -1736,30 +1691,35 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
           <div className="mb-[14px]">
             <p className="text-[22px] font-semibold text-center leading-none text-neutral-900">El conocimiento<br />correcto</p>
             <div className="mt-[6px] flex h-10 items-center justify-center">
-              <img src={`${imgApi}fotos/fotos-estaticas/residente-logos/negros/b2b.webp`} alt="Residente B2B" className="h-6 w-auto max-w-[30%] scale-90 object-contain" />
+              <img src={`${imgApi}fotos/fotos-estaticas/residente-logos/negros/b2b.webp`} alt="Residente B2B" className="h-4 w-auto object-contain" />
+              <span className="ml-[4px] inline-block -skew-x-[14deg] whitespace-nowrap text-left font-grotesk italic font-black uppercase text-[9px] leading-[0.9] tracking-[-0.04em] text-black">Estudios<br />de mercado<img src={`${import.meta.env.BASE_URL}residente-r-circulo.png`} alt="®" className="relative -top-[0.55em] ml-[0.1em] inline-block h-[0.45em] w-auto align-baseline" /></span>
             </div>
           </div>
           <a
             href="https://residente.mx/admin/B2C"
             target="_blank"
             rel="noopener noreferrer"
-            className="relative flex h-[120px] shrink-0 items-center justify-center rounded-2xl bg-[#D2D3D6] border border-black/5 px-4 py-3 shadow-[0_5px_14px_rgba(15,23,42,0.17)] motion-safe:hover:scale-[1.06] motion-safe:active:scale-[0.97] hover:shadow-[0_8px_22px_rgba(15,23,42,0.08)] transition-all duration-200 ease-out"
-            aria-label="Cultura Restaurantera"
+            className="relative mx-auto flex min-h-[92px] w-[97%] shrink-0 flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)] motion-safe:hover:scale-[1.04] motion-safe:active:scale-[0.97] transition-all duration-200 ease-out"
+            aria-label="Etiqueta restaurantera"
           >
-            <img
-              src="https://residente.mx/fotos/fotos-estaticas/banners/Etiqueta%20restaurantera%20%281%29.png"
-              alt="Cultura Restaurantera - Etiqueta restaurantera"
-              className="h-[70px] w-auto object-contain mix-blend-multiply"
-              loading="lazy"
-            />
-            <span aria-hidden="true" className="absolute inset-x-4 bottom-2 h-1.5 bg-[#FFF200]" />
+            <div className="flex h-[38px] mt-1.5 items-center justify-center px-4">
+              <p className="whitespace-nowrap font-bebas font-normal text-[25px] uppercase leading-none text-black">Etiqueta Restaurantera<img src={`${import.meta.env.BASE_URL}residente-r-circulo.png`} alt="®" className="relative -top-[0.55em] translate-y-[4px] ml-[0.1em] inline-block h-[0.45em] w-auto align-baseline" /></p>
+            </div>
+            <p className="px-3 pt-1 pb-2 flex items-start gap-1.5 text-left uppercase text-[11px] font-semibold leading-tight text-neutral-800 min-h-[2.5em]"><span aria-hidden="true" className="shrink-0 inline-flex h-[27px] w-6 items-center justify-center overflow-visible text-black"><svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0 fill-current"><path d="M7 4.5v15l12-7.5z" /></svg></span><span>Conoce las fallas que ahuyentan a tus clientes.</span></p>
           </a>
-          <div className="relative mt-3 flex h-[120px] shrink-0 items-center gap-2 rounded-2xl bg-[#D2D3D6] border border-black/5 px-4 pt-2 pb-5 shadow-[0_5px_14px_rgba(15,23,42,0.17)]">
-            <span className="shrink-0 text-[104px] font-semibold leading-none text-black">8</span>
-            <p className="text-[16px] font-semibold leading-[1.15] tracking-tight text-neutral-900">
-              Fuerzas que están<br />cambiando la<br />industria<br />restaurantera
-            </p>
-            <span aria-hidden="true" className="absolute inset-x-4 bottom-2 h-1.5 bg-[#FFF200]" />
+          <div className="mt-3 relative mx-auto flex min-h-[92px] w-[97%] shrink-0 flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)]">
+            <div className="flex h-[44px] mt-1.5 items-center justify-center gap-2 px-4">
+              <span className="shrink-0 text-[42px] font-semibold leading-none text-black">8</span>
+              <p className="font-bebas font-normal uppercase leading-none text-black text-[18px] !leading-[0.95]">Fuerzas que están cambiando<br />la industria restaurantera</p>
+            </div>
+            <p className="px-3 pt-1 pb-2 flex items-start gap-1.5 text-left uppercase text-[11px] font-semibold leading-tight text-neutral-800 min-h-[2.5em]"><span aria-hidden="true" className="shrink-0 inline-flex h-[27px] w-6 items-center justify-center overflow-visible text-black"><svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0 fill-current"><path d="M7 4.5v15l12-7.5z" /></svg></span><span>Conoce qué hay detrás de la crisis restaurantera de NL.</span></p>
+          </div>
+          <div className="mt-3 relative mx-auto flex min-h-[92px] w-[97%] shrink-0 flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)]">
+            <div className="flex h-[38px] mt-1.5 translate-y-[10px] items-baseline justify-center gap-2 px-4 leading-none">
+              <p className="whitespace-nowrap font-bebas font-normal uppercase leading-none text-black text-[28px]">Tendencias</p>
+              <p className="whitespace-nowrap tabular-nums font-bebas font-normal uppercase leading-none text-black text-[28px]">2026–2030<img src={`${import.meta.env.BASE_URL}residente-r-circulo.png`} alt="®" className="relative -top-[0.55em] translate-y-[6px] ml-[0.1em] inline-block h-[0.45em] w-auto align-baseline" /></p>
+            </div>
+            <p className="px-3 pt-1 pb-2 flex items-start gap-1.5 text-left uppercase text-[11px] font-semibold leading-tight text-neutral-800 min-h-[2.5em]"><span aria-hidden="true" className="shrink-0 inline-flex h-[27px] w-6 items-center justify-center overflow-visible text-black"><svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0 fill-current"><path d="M7 4.5v15l12-7.5z" /></svg></span><span className="whitespace-nowrap">Qué pedirán los consumidores<br />en los próximos años.</span></p>
           </div>
         </CardShell>
       </div>
@@ -1767,8 +1727,9 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
 
       {/* Fila 2: 50/50 — tus resultados | search rank + perfil */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4 items-stretch">
+        <div className="flex flex-col gap-4">
         <CardShell className="h-full flex flex-col">
-          <p className="text-[16px] font-bold uppercase tracking-wide mb-1">
+          <p className="text-[22px] font-semibold leading-none text-neutral-900 mb-2">
             Tus resultados
           </p>
           <p className="text-sm font-roman text-neutral-500 mb-3">
@@ -1859,14 +1820,61 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
             </div>
           )}
         </CardShell>
+          <CardShell className="flex min-w-0 flex-row items-center gap-5 text-left">
+            <div className="h-16 w-16 shrink-0 rounded-full bg-neutral-200 overflow-hidden ring-4 ring-[#fff200]/40">
+              {restaurante?.url_logo || restaurante?.imagenes?.[0]?.src ? (
+                <img
+                  src={
+                    (restaurante.url_logo || restaurante.imagenes[0].src).startsWith(
+                      "http",
+                    )
+                      ? restaurante.url_logo || restaurante.imagenes[0].src
+                      : `${imgApi}${restaurante.url_logo || restaurante.imagenes[0].src}`
+                  }
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="h-full w-full flex items-center justify-center text-xl font-bold">
+                  {(nombreSaludo || "R").charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+            <p className="font-bold text-[19px] leading-tight">
+              {b2bUser?.nombre_responsable ||
+                b2bUser?.nombre_responsable_restaurante ||
+                "Cliente B2B"}
+            </p>
+            <p className="text-[16px] font-roman text-neutral-500 mt-1 break-all">
+              {b2bUser?.correo || usuario?.nombre_usuario || "—"}
+            </p>
+            </div>
+            <div className="grid grid-cols-3 gap-6 text-center shrink-0">
+              <div>
+                <p className="text-[22px] font-bold tabular-nums">{restaurantes.length}</p>
+                <p className="text-[16px] uppercase text-neutral-500">Sitios</p>
+              </div>
+              <div>
+                <p className="text-[22px] font-bold tabular-nums">{scoreActivo}%</p>
+                <p className="text-[16px] uppercase text-neutral-500">Perfil</p>
+              </div>
+              <div>
+                <p className="text-[22px] font-bold tabular-nums">{cupones?.length || 0}</p>
+                <p className="text-[16px] uppercase text-neutral-500">Cupones</p>
+              </div>
+            </div>
+          </CardShell>
+        </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 items-start gap-4">
           <div ref={setRankingTarget} className="min-w-0" />
           <div className="flex min-w-0 flex-col gap-4">
         <CardShell className="min-w-0">
-          <p className="text-[16px] font-bold uppercase tracking-wide mb-3">
-            Bienvenido
+          <p className="text-[22px] font-semibold leading-none text-neutral-900 mb-3">
+            Tutoriales
           </p>
+          <p className="text-[14px] font-semibold text-neutral-700 mb-2">Bienvenido</p>
           <video
             src="https://residente.mx/fotos/videos/BIENVENIDOCLUBRESIDENTE.mp4"
             controls
@@ -1874,11 +1882,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
             preload="metadata"
             className="w-full aspect-[4/3] bg-black rounded-xl"
           />
-        </CardShell>
-        <CardShell className="min-w-0">
-          <p className="text-[16px] font-bold uppercase tracking-wide mb-3">
-            Saca provecho
-          </p>
+          <p className="text-[14px] font-semibold text-neutral-700 mb-2 mt-4">Saca provecho</p>
           <video
             src="https://residente.mx/fotos/videos/SACARPROVECHO.mp4"
             controls
@@ -2314,6 +2318,11 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
                 <p className="font-roman leading-[1.4]">
                   Tráfico total de los medios digitales de Residente del último mes.
                 </p>
+                {analytics?.pdf_url && (
+                  <a href={analytics.pdf_url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-black px-5 py-2 text-[15px] font-semibold text-white hover:bg-neutral-800">
+                    Ver reporte PDF
+                  </a>
+                )}
               </>
             )}
             {openTooltip === "trafico-web" && (

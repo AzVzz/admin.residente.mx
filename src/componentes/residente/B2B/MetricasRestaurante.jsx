@@ -414,8 +414,8 @@ const MetricasRestaurante = ({
                 return (
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <p className="text-[14px] font-bold uppercase tracking-wide">
-                        Notas{" "}
+                      <p className="text-[22px] font-semibold leading-none text-neutral-900">
+                        Tus notas{" "}
                         <span className="font-roman font-normal text-neutral-500 normal-case">
                           ({totalNotasCount})
                         </span>
