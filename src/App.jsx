@@ -1232,8 +1232,8 @@ function App() {
 
               {/* Videos de Crisis restaurantera (botón «8 fuerzas» del dashboard) */}
               <Route path="/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera" element={<CrisisRestaurantera />} />
-              {/* Ruta anterior, se conserva para los enlaces que ya existían */}
-              <Route path="/dashboardb2b/crisis-restaurantera" element={<CrisisRestaurantera />} />
+              {/* Ruta anterior: redirige a la nueva para que la URL siempre muestre el título */}
+              <Route path="/dashboardb2b/crisis-restaurantera" element={<Navigate to="/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera" replace />} />
 
               {/* Vista de superadmin para inspeccionar el dashboard de un cliente B2B */}
               <Route
