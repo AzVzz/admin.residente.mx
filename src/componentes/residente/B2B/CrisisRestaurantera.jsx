@@ -41,15 +41,8 @@ const CrisisRestaurantera = () => {
         </a>
       </header>
       <main className="flex-1 px-4 py-12">
-      <h1 className="mb-10 text-center font-bebas text-[40px] uppercase leading-none tracking-tight text-white">
-        <span className="relative inline-block">
-          Crisis restaurantera
-          <img
-            src={`${import.meta.env.BASE_URL}residente-r-circulo.png`}
-            alt="®"
-            className="absolute -right-[18px] top-[2px] h-[14px] w-auto invert"
-          />
-        </span>
+      <h1 className="mx-auto mb-10 max-w-[900px] text-center font-bebas text-[40px] uppercase leading-none tracking-tight text-white">
+        8 Fuerzas que están cambiando la industria restaurantera
       </h1>
 
       {videos === null ? (
