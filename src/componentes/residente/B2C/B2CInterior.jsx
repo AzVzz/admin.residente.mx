@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   HiOutlineBookOpen,
   HiOutlineUserGroup,
@@ -8,307 +8,72 @@ import {
 } from "react-icons/hi2";
 import { urlApi } from "../../api/url";
 
-const VIDEO_URL =
-  "https://residente.mx/fotos/videos/residente_-_etiqueta_restaurantera%20%281080p%29%20%281%29.mp4";
-const API_PRODUCTOS = `${urlApi}api/productos-b2c`;
-const API_CHECKOUT = `${urlApi}api/tienda-b2c`;
+const API_COMPRAS = `${urlApi}api/tienda-b2c/compras`;
+// Compra de Etiqueta: la tienda de videos es el punto de venta.
+const URL_TIENDA = "https://residente.mx/tienda-videos";
 
 const B2CInterior = () => {
-  const [vista, setVista] = useState("video");
+  // Después de pagar, Stripe regresa aquí con session_id: se verifica la compra y se entrega el video.
+  const [vista, setVista] = useState("landing");
   const [compras, setCompras] = useState([]);
-  const [loadingCompras, setLoadingCompras] = useState(false);
-  const [formData, setFormData] = useState({
-    nombre_persona: "",
-    nombre_restaurante: "",
-    correo: "",
-    codigo_promocion: "",
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [message, setMessage] = useState({ type: "", text: "" });
+  const [cargando, setCargando] = useState(false);
+  const [errorCompra, setErrorCompra] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("session_id");
-    const success = params.get("payment_success") === "true";
+    if (params.get("payment_success") !== "true" || !sessionId) return;
 
-    if (params.get("checkout") === "true") {
-      setVista("formulario");
-      window.history.replaceState({}, "", window.location.pathname);
-      return;
-    }
-
-    if (success && sessionId) {
-      setVista("exito");
-      setLoadingCompras(true);
-      fetch(
-        `${API_CHECKOUT}/compras?session_id=${encodeURIComponent(sessionId)}`,
-      )
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.compras) setCompras(data.compras);
-        })
-        .catch(() => setCompras([]))
-        .finally(() => setLoadingCompras(false));
-      window.history.replaceState({}, "", window.location.pathname);
-    }
+    setVista("exito");
+    setCargando(true);
+    fetch(`${API_COMPRAS}?session_id=${encodeURIComponent(sessionId)}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "No pudimos confirmar tu compra.");
+        setCompras(Array.isArray(data.compras) ? data.compras : []);
+      })
+      .catch((err) => setErrorCompra(err.message || "No pudimos confirmar tu compra."))
+      .finally(() => setCargando(false));
+    window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
-  const handlePagar = async (e) => {
-    e.preventDefault();
-    if (
-      !formData.correo?.trim() ||
-      !formData.nombre_persona?.trim() ||
-      !formData.nombre_restaurante?.trim()
-    ) {
-      setMessage({
-        type: "error",
-        text: "Completa nombre, restaurante y correo.",
-      });
-      return;
-    }
-    if (formData.codigo_promocion.trim().toUpperCase() !== "TRABAJO") {
-      setMessage({
-        type: "error",
-        text: "Ingresa el código correcto para continuar.",
-      });
-      return;
-    }
-
-    setIsSubmitting(true);
-    setMessage({ type: "", text: "" });
-    try {
-      const resProductos = await fetch(API_PRODUCTOS);
-      const contentTypeProductos = resProductos.headers.get("content-type");
-      if (!resProductos.ok) {
-        const msg =
-          resProductos.status === 404
-            ? "No se pudo conectar con el servidor. Revisa que el proxy /api/ esté configurado en el servidor."
-            : `El servidor respondió con error (${resProductos.status}). Intenta más tarde.`;
-        throw new Error(msg);
-      }
-      if (!contentTypeProductos?.includes("application/json")) {
-        throw new Error(
-          "El servidor no respondió correctamente. Revisa la configuración del proxy /api/ en producción.",
-        );
-      }
-      const productos = await resProductos.json();
-      const lista = Array.isArray(productos) ? productos : [];
-      const productoVideo = lista[0];
-      if (!productoVideo || !productoVideo.id) {
-        setMessage({
-          type: "error",
-          text: "No hay producto de video configurado en el sistema.",
-        });
-        setIsSubmitting(false);
-        return;
-      }
-      const base = window.location.origin;
-      const res = await fetch(`${API_CHECKOUT}/create-checkout-session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: [{ productId: String(productoVideo.id), quantity: 1 }],
-          customerEmail: formData.correo.trim(),
-          customerName: formData.nombre_persona.trim(),
-          customerRestaurant: formData.nombre_restaurante?.trim() || "",
-          promoCode: formData.codigo_promocion?.trim() || "",
-          successUrl: `${base}/admin/B2C?payment_success=true&session_id={CHECKOUT_SESSION_ID}`,
-          cancelUrl: `${base}/admin/B2C?payment_canceled=true`,
-        }),
-      });
-      const contentTypeCheckout = res.headers.get("content-type");
-      let data = {};
-      if (contentTypeCheckout?.includes("application/json")) {
-        data = await res.json();
-      }
-      if (!res.ok) {
-        throw new Error(
-          data.error ||
-            data.message ||
-            `Error del servidor (${res.status}). Intenta más tarde.`,
-        );
-      }
-      if (data.url) {
-        window.location.href = data.url;
-        return;
-      }
-      throw new Error("No se recibió la URL de pago. Intenta de nuevo.");
-    } catch (err) {
-      setMessage({
-        type: "error",
-        text: err.message || "Error al procesar el pago. Intenta más tarde.",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleInputChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  };
-
-  const codigoTrabajoValido =
-    formData.codigo_promocion.trim().toUpperCase() === "TRABAJO";
-
-  // Vista: después del pago — video + ver/descargar
   if (vista === "exito") {
     return (
-      <div className="px-4 py-8 max-w-[1080px] mx-auto">
-        <h1 className="text-2xl font-bold mb-2 text-center">
-          ¡Gracias por tu compra!
-        </h1>
-        <p className="text-gray-600 text-center mb-6">
-          Ya puedes ver el video.
-        </p>
-
-        <div className="mb-8">
-          <p className="text-sm font-bold mb-2">Video</p>
-          <div
-            className="relative w-full"
-            style={{
-              paddingBottom: "56.25%",
-              height: 0,
-              overflow: "hidden",
-              borderRadius: "12px",
-            }}
-          >
-            <iframe
-              src={VIDEO_URL}
-              title="Video"
-              className="absolute top-0 left-0 w-full h-full border-0"
-              allow="autoplay"
-            />
-          </div>
-        </div>
-
-        {loadingCompras ? (
-          <p className="text-gray-500">Cargando tu contenido...</p>
-        ) : compras.length > 0 ? (
-          <div className="space-y-4">
+      <div className="px-4 py-10 max-w-[1080px] mx-auto">
+        <h1 className="text-2xl font-bold mb-2 text-center">¡Gracias por tu compra!</h1>
+        <p className="text-gray-600 text-center mb-6">Ya puedes ver el video.</p>
+        {cargando ? (
+          <p className="text-gray-500 text-center">Cargando tu contenido...</p>
+        ) : errorCompra ? (
+          <p className="text-red-600 text-center">{errorCompra}</p>
+        ) : (
+          <div className="space-y-6">
             {compras.map((c, i) => (
-              <div key={i} className="border rounded-lg p-4 bg-gray-50">
+              <div key={i} className="space-y-3">
                 <p className="font-bold">{c.titulo}</p>
                 {c.tipo === "video" && c.archivo_url && (
-                  <a
-                    href={c.archivo_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block mt-2 py-2 px-4 bg-black text-white rounded-lg font-bold hover:bg-gray-800"
-                  >
-                    Ver / descargar video
-                  </a>
+                  <div className="relative w-full" style={{ paddingBottom: "56.25%", height: 0, overflow: "hidden", borderRadius: "12px" }}>
+                    <iframe
+                      src={c.archivo_url}
+                      title={c.titulo}
+                      className="absolute top-0 left-0 w-full h-full border-0"
+                      allow="autoplay; fullscreen"
+                    />
+                  </div>
                 )}
                 {c.tipo === "pdf" && c.archivo_url && (
-                  <a
-                    href={c.archivo_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download
-                    className="inline-block mt-2 py-2 px-4 bg-black text-white rounded-lg font-bold hover:bg-gray-800"
-                  >
+                  <a href={c.archivo_url} target="_blank" rel="noopener noreferrer" download className="inline-block py-2 px-4 bg-black text-white rounded-lg font-bold hover:bg-gray-800">
                     Descargar PDF
                   </a>
                 )}
               </div>
             ))}
           </div>
-        ) : null}
+        )}
       </div>
     );
   }
 
-  // Vista: formulario para pagar el video
-  if (vista === "formulario") {
-    return (
-      <div className="px-4 max-w-[640px] mx-auto py-8">
-        <button
-          type="button"
-          onClick={() => setVista("video")}
-          className="text-sm text-gray-500 hover:text-black mb-4"
-        >
-          ← Volver al video
-        </button>
-        <img
-          src="https://residente.mx/fotos/fotos-estaticas/banners/Etiqueta%20restaurantera%20%281%29.png"
-          alt="La Etiqueta Restaurantera"
-          className="mx-auto h-auto max-w-xs md:max-w-sm mb-8"
-        />
-        <form onSubmit={handlePagar} className="space-y-4">
-          <div>
-            <label className="block font-bold text-sm mb-1">Nombre *</label>
-            <input
-              type="text"
-              name="nombre_persona"
-              value={formData.nombre_persona}
-              onChange={handleInputChange}
-              placeholder="Tu nombre"
-              className="w-full px-4 py-3 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-              required
-            />
-          </div>
-          <div>
-            <label className="block font-bold text-sm mb-1">Restaurante *</label>
-            <input
-              type="text"
-              name="nombre_restaurante"
-              value={formData.nombre_restaurante}
-              onChange={handleInputChange}
-              placeholder="Restaurante"
-              className="w-full px-4 py-3 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-              required
-            />
-          </div>
-          <div>
-            <label className="block font-bold text-sm mb-1">Correo *</label>
-            <input
-              type="email"
-              name="correo"
-              value={formData.correo}
-              onChange={handleInputChange}
-              placeholder="correo@ejemplo.com"
-              className="w-full px-4 py-3 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-              required
-            />
-          </div>
-          <div>
-            <label className="block font-bold text-sm mb-1">
-              Código *
-            </label>
-            <input
-              type="text"
-              name="codigo_promocion"
-              value={formData.codigo_promocion}
-              onChange={handleInputChange}
-              placeholder="Código"
-              className="w-full px-4 py-3 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-              required
-              autoComplete="off"
-            />
-          </div>
-          {message.text && (
-            <p
-              className={
-                message.type === "error" ? "text-red-600 text-sm" : "text-sm"
-              }
-            >
-              {message.text}
-            </p>
-          )}
-          {codigoTrabajoValido ? (
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3 bg-black text-white font-bold rounded-lg hover:bg-gray-800 disabled:opacity-50"
-            >
-              {isSubmitting ? "Redirigiendo…" : "Ver video"}
-            </button>
-          ) : null}
-        </form>
-      </div>
-    );
-  }
-
-  // Vista: video principal (clic para ir al formulario de pago)
   return (
     <div className="px-4 py-12 flex flex-col items-center justify-center min-h-[70vh] ">
       <div className="w-full max-w-3xl mb-10">
@@ -380,67 +145,31 @@ const B2CInterior = () => {
           </ul>
         </div>
 
-        <div className="mt-8 space-y-3">
-          <label className="block font-bold text-sm text-center mb-1">
-            Código
-          </label>
-          <input
-            type="text"
-            name="codigo_promocion"
-            value={formData.codigo_promocion}
-            onChange={handleInputChange}
-            placeholder="Código"
-            className="w-full max-w-md mx-auto block px-4 py-3 bg-white rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black"
-            autoComplete="off"
-          />
-        </div>
-
-        {codigoTrabajoValido ? (
-          <button
-            type="button"
-            onClick={() => setVista("formulario")}
-            className="w-full mt-4 focus:outline-none rounded-xl overflow-hidden focus:ring-2 focus:ring-offset-2 focus:ring-black"
+        <a
+          href={URL_TIENDA}
+          className="mt-8 block w-full focus:outline-none rounded-xl overflow-hidden focus:ring-2 focus:ring-offset-2 focus:ring-black"
+        >
+          <div
+            className="relative w-full"
+            style={{
+              paddingBottom: "56.25%",
+              height: 0,
+              overflow: "hidden",
+              borderRadius: "12px",
+            }}
           >
-            <div
-              className="relative w-full"
-              style={{
-                paddingBottom: "56.25%",
-                height: 0,
-                overflow: "hidden",
-                borderRadius: "12px",
-              }}
-            >
-              <img
-                src="https://residente.mx/fotos/videos/miniaturas/etiqueta.jpg.jpeg"
-                alt="Miniatura del video"
-                className="absolute top-0 left-0 w-full h-full object-cover border-0"
-              />
-              <div className="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/30 transition-colors cursor-pointer">
-                <span className="bg-black text-white px-6 py-3 rounded-full font-semibold text-lg">
-                  Ver video →
-                </span>
-              </div>
-            </div>
-          </button>
-        ) : (
-          <div className="w-full mt-4 rounded-xl overflow-hidden">
-            <div
-              className="relative w-full"
-              style={{
-                paddingBottom: "56.25%",
-                height: 0,
-                overflow: "hidden",
-                borderRadius: "12px",
-              }}
-            >
-              <img
-                src="https://residente.mx/fotos/videos/miniaturas/etiqueta.jpg.jpeg"
-                alt="Miniatura del video"
-                className="absolute top-0 left-0 w-full h-full object-cover border-0"
-              />
+            <img
+              src="https://residente.mx/fotos/videos/miniaturas/etiqueta.jpg.jpeg"
+              alt="Miniatura del video"
+              className="absolute top-0 left-0 w-full h-full object-cover border-0"
+            />
+            <div className="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/30 transition-colors cursor-pointer">
+              <span className="bg-black text-white px-6 py-3 rounded-full font-semibold text-lg">
+                Ver en la tienda →
+              </span>
             </div>
           </div>
-        )}
+        </a>
 
         <div className="mt-8 grid gap-5 md:grid-cols-2">
           <div className="  p-7 md:p-8 transition-colors duration-300 ">
