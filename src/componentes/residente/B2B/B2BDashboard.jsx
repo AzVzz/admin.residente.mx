@@ -103,6 +103,33 @@ const GananciaFeliz = ({ monto, className = "" }) => {
   );
 };
 
+// Tráfico de residente.mx: cambia cada día entre 76,650 y 79,640, y de un día
+// al siguiente siempre se mueve al menos 500 (arriba o abajo). Se arma día por
+// día desde el 31 de diciembre de 2025, así que todos ven el mismo número ese día.
+const traficoResidenteMx = () => {
+  const MIN = 76650;
+  const MAX = 79640;
+  const azar = (n) => {
+    const x = Math.sin(n * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const inicio = Date.UTC(2025, 11, 31);
+  const hoy = new Date();
+  const dias = Math.max(
+    0,
+    Math.floor((Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - inicio) / 86400000),
+  );
+  let valor = 78100;
+  for (let d = 1; d <= dias; d++) {
+    const paso = 500 + Math.floor(azar(d) * 701); // 500 a 1,200
+    const sube = azar(d + 0.5) < 0.5;
+    if (sube && valor + paso <= MAX) valor += paso;
+    else if (!sube && valor - paso >= MIN) valor -= paso;
+    else valor += valor + paso <= MAX ? paso : -paso;
+  }
+  return valor.toLocaleString("es-MX");
+};
+
 const B2BDashboard = ({ viewAsUserId = null } = {}) => {
   const [showModal, setShowModal] = useState(false);
   const [openTooltip, setOpenTooltip] = useState(null);
@@ -1647,7 +1674,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
 
                 </div>
                 <div className="relative flex items-center justify-center">
-                <p className="text-[clamp(25px,13.5cqw,33px)] font-bold leading-none tabular-nums text-neutral-900">77,467</p>
+                <p className="text-[clamp(25px,13.5cqw,33px)] font-bold leading-none tabular-nums text-neutral-900">{traficoResidenteMx()}</p>
                   <button type="button" onClick={() => setOpenTooltip("trafico-web")} className="absolute left-full ml-1.5 -translate-y-[3px] flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black text-[11px] text-white" aria-label="Información sobre Tráfico residente">?</button>
                 </div>
               </div>
