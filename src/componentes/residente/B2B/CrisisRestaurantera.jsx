@@ -1,9 +1,37 @@
 import { useEffect, useState } from "react";
 import { urlApi } from "../../api/url";
 
-// Página con los videos del grupo «Crisis restaurantera», en el orden que tiene
-// el grupo en el admin de videos. Cada tarjeta abre su video en residente.mx.
+// Página con los videos del grupo «Crisis restaurantera». Cada tarjeta abre su
+// video en residente.mx. El orden es el de la serie, según el número de cada
+// miniatura: introducción, fuerzas 1 a 8 (la 3 se parte en 3.0–3.4) y conclusiones.
 const activo = (v) => v === true || v === 1 || v === "1" || v === "true";
+
+const ORDEN_POR_ID = {
+  43: 0, // Introducción parte 1
+  44: 1, // Introducción parte 2
+  45: 2, // Introducción parte 2
+  30: 10, // 1
+  31: 11, // 2
+  37: 12, // 3.0
+  38: 13, // 3.1
+  39: 14, // 3.2
+  40: 15, // 3.3
+  41: 16, // 3.4
+  32: 17, // 4
+  33: 18, // 5
+  34: 19, // 6
+  35: 20, // 7
+  36: 21, // 8
+  42: 30, // Conclusiones parte 1
+};
+
+function ordenDe(video) {
+  if (ORDEN_POR_ID[video.id] != null) return ORDEN_POR_ID[video.id];
+  const titulo = String(video.titulo || "").toLowerCase();
+  if (titulo.includes("introduc")) return 3;
+  if (titulo.includes("conclu")) return 31;
+  return 25;
+}
 
 const CrisisRestaurantera = () => {
   const [videos, setVideos] = useState(null);
@@ -25,7 +53,9 @@ const CrisisRestaurantera = () => {
         const enOrden = grupo
           ? (grupo.video_ids || []).map((id) => porId.get(Number(id)))
           : todos.filter((v) => activo(v.crisis_restaurantera));
-        if (vivo) setVideos(enOrden.filter((v) => v && activo(v.activo ?? true)));
+        const lista = enOrden.filter((v) => v && activo(v.activo ?? true));
+        lista.sort((a, b) => ordenDe(a) - ordenDe(b) || a.id - b.id);
+        if (vivo) setVideos(lista);
       })
       .catch(() => vivo && setVideos([]));
     return () => {
