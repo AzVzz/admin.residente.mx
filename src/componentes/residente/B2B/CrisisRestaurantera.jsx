@@ -53,9 +53,9 @@ const CrisisRestaurantera = () => {
         const enOrden = grupo
           ? (grupo.video_ids || []).map((id) => porId.get(Number(id)))
           : todos.filter((v) => activo(v.crisis_restaurantera));
-        const lista = enOrden.filter((v) => v && activo(v.activo ?? true));
-        lista.sort((a, b) => ordenDe(a) - ordenDe(b) || a.id - b.id);
-        if (vivo) setVideos(lista);
+        const ordenados = enOrden.filter((v) => v && activo(v.activo ?? true));
+        ordenados.sort((a, b) => ordenDe(a) - ordenDe(b) || a.id - b.id);
+        if (vivo) setVideos(ordenados);
       })
       .catch(() => vivo && setVideos([]));
     return () => {
