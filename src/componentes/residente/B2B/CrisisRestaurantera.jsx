@@ -83,13 +83,16 @@ const CrisisRestaurantera = () => {
         </p>
       ) : (
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-          {videos.map((v) => (
+          {videos.map((v) => {
+            const titulo = String(v.titulo || "").replace(/\s+/g, " ").trim();
+            return (
             <a
               key={v.id}
               href={`https://residente.mx/videos/video-${v.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="group block text-center"
+              aria-label={titulo || `Video ${v.id}`}
+              className="group block"
             >
               <div className="relative aspect-[4/3] overflow-hidden bg-[#FFF200] transition-transform duration-200 group-hover:scale-[1.03]">
                 {v.imagen && (
@@ -100,12 +103,20 @@ const CrisisRestaurantera = () => {
                     loading="lazy"
                   />
                 )}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/80 shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
+                    <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5 fill-[#FFF200]">
+                      <path d="M7 4.5v15l12-7.5z" />
+                    </svg>
+                  </span>
+                </span>
               </div>
-              <p className="mt-3 font-roman text-[17px] leading-snug text-white">
-                {String(v.titulo || "").replace(/\s+/g, " ").trim()}
-              </p>
             </a>
-          ))}
+            );
+          })}
         </div>
       )}
       </main>
