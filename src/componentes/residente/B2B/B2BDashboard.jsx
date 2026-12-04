@@ -15,6 +15,7 @@ import { BENEFICIOS_INFO } from "./beneficiosConfig";
 import { useRestaurantesB2B } from "./hooks/useRestaurantesB2B";
 import CarruselRestaurantes from "./CarruselRestaurantes";
 import ScorePerfilCard from "./ScorePerfilCard";
+import PalabrasClaveCard from "./PalabrasClaveCard";
 import {
   CardShell,
   StatCard,
@@ -1568,7 +1569,8 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               </p>
             ) : null}
           </CardShell>
-          <CardShell className="flex flex-col flex-1 min-w-0 self-start">
+          <div className="flex flex-1 min-w-0 flex-col gap-4 self-start">
+          <CardShell className="flex flex-col min-w-0">
             <div className="flex items-start justify-between gap-2 mb-[10px]">
               <div className="w-full">
                 <p className="w-full text-center text-[22px] font-semibold leading-none whitespace-nowrap text-neutral-900">Tus búsquedas<br />correctas</p>
@@ -1617,6 +1619,8 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               </div>
             </div>
           </CardShell>
+          <PalabrasClaveCard restaurante={restauranteActivo} restaurantes={restaurantes} isLoading={loadingRestaurante} />
+          </div>
         </div>
         <CardShell className="h-full min-w-0 flex flex-col [container-type:inline-size]">
           <div className="mb-[14px]">

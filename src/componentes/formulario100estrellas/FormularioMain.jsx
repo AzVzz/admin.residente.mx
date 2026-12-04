@@ -1039,7 +1039,7 @@ const FormularioMain = ({ restaurante, esEdicion }) => {
                   </fieldset>
                 </div>
                 {/* Sección Smart Tags (AI) */}
-                <div className="form-smart-tags" style={{ marginTop: "20px" }}>
+                <div id="seccion-smart-tags" className="form-smart-tags mt-5 scroll-mt-24">
                   <SmartTagsInput
                     value={methods.watch("smart_tags")}
                     onChange={(tags) => methods.setValue("smart_tags", tags)}
