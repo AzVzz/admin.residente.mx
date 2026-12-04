@@ -11,6 +11,7 @@ import axios from "axios";
 // import FormularioBanner from "./FormularioBanner";
 
 import CheckoutCliente from "./FormularioNuevoClienteB2b/TiendaClientes/CheckoutCliente";
+import EtiquetaRestauranteraB2B from "./EtiquetaRestauranteraB2B";
 import { BENEFICIOS_INFO } from "./beneficiosConfig";
 import { useRestaurantesB2B } from "./hooks/useRestaurantesB2B";
 import CarruselRestaurantes from "./CarruselRestaurantes";
@@ -133,6 +134,7 @@ const traficoResidenteMx = () => {
 
 const B2BDashboard = ({ viewAsUserId = null } = {}) => {
   const [showModal, setShowModal] = useState(false);
+  const [videoEtiquetaAbierto, setVideoEtiquetaAbierto] = useState(false);
   const [openTooltip, setOpenTooltip] = useState(null);
   const [rankingTarget, setRankingTarget] = useState(null);
 
@@ -156,6 +158,16 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
       document.body.style.paddingRight = "";
     };
   }, [openTooltip]);
+
+  useEffect(() => {
+    if (!videoEtiquetaAbierto) return;
+    const cerrar = (e) => {
+      if (e.key === "Escape") setVideoEtiquetaAbierto(false);
+    };
+    document.addEventListener("keydown", cerrar);
+    return () => document.removeEventListener("keydown", cerrar);
+  }, [videoEtiquetaAbierto]);
+
   const [b2bId, setB2bId] = useState(null);
   const [loadingB2bId, setLoadingB2bId] = useState(true);
   const [subscriptionData, setSubscriptionData] = useState(null);
@@ -1726,18 +1738,17 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               <span className="ml-[4px] inline-block -skew-x-[14deg] whitespace-nowrap text-left font-grotesk italic font-black uppercase text-[9px] leading-[0.9] tracking-[-0.04em] text-black">Estudios<br />de mercado<img src={`${import.meta.env.BASE_URL}residente-r-circulo.png`} alt="®" className="relative -top-[0.55em] ml-[0.1em] inline-block h-[0.45em] w-auto align-baseline" /></span>
             </div>
           </div>
-          <a
-            href="https://residente.mx/admin/B2C"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative mx-auto flex min-h-[92px] w-[97%] shrink-0 flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)] motion-safe:hover:scale-[1.04] motion-safe:active:scale-[0.97] transition-all duration-200 ease-out"
+          <button
+            type="button"
+            onClick={() => setVideoEtiquetaAbierto(true)}
+            className="relative mx-auto flex min-h-[92px] w-[97%] shrink-0 cursor-pointer flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)] motion-safe:hover:scale-[1.04] motion-safe:active:scale-[0.97] transition-all duration-200 ease-out text-left"
             aria-label="Etiqueta restaurantera"
           >
             <div className="flex h-[38px] mt-1.5 items-center justify-center px-4">
               <p className="whitespace-nowrap font-bebas font-normal text-[25px] uppercase leading-none text-black">Etiqueta Restaurantera<img src={`${import.meta.env.BASE_URL}residente-r-circulo.png`} alt="®" className="relative -top-[0.55em] translate-y-[4px] ml-[0.1em] inline-block h-[0.45em] w-auto align-baseline" /></p>
             </div>
             <p className="px-3 pt-1 pb-2 flex items-start gap-1.5 text-left uppercase text-[11px] font-semibold leading-tight text-neutral-800 min-h-[2.5em]"><span aria-hidden="true" className="shrink-0 inline-flex h-[27px] w-6 items-center justify-center overflow-visible text-black"><svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0 fill-current"><path d="M7 4.5v15l12-7.5z" /></svg></span><span>Conoce las fallas que ahuyentan a tus clientes.</span></p>
-          </a>
+          </button>
           <a href={`${import.meta.env.BASE_URL}dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera`} aria-label="8 fuerzas que están cambiando la industria restaurantera" className="mt-3 relative mx-auto flex min-h-[92px] w-[97%] shrink-0 flex-col rounded-2xl bg-[#D2D3D6] border border-black/5 shadow-[0_5px_14px_rgba(15,23,42,0.17)] motion-safe:hover:scale-[1.04] motion-safe:active:scale-[0.97] transition-all duration-200 ease-out">
             <div className="flex h-[44px] mt-1.5 items-center justify-center gap-2 px-4">
               <span className="shrink-0 text-[42px] font-semibold leading-none text-black">8</span>
@@ -2025,6 +2036,32 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
         </div>
       )}
 
+      {videoEtiquetaAbierto &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-4"
+            onClick={() => setVideoEtiquetaAbierto(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Etiqueta Restaurantera"
+              className="relative w-full max-w-[960px]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                aria-label="Cerrar video"
+                className="absolute -top-10 right-0 cursor-pointer text-3xl leading-none text-white hover:opacity-70"
+                onClick={() => setVideoEtiquetaAbierto(false)}
+              >
+                &times;
+              </button>
+              <EtiquetaRestauranteraB2B />
+            </div>
+          </div>,
+          document.body,
+        )}
       {/* Modal para cupon ampliado */}
       {showModal && (
         <div>

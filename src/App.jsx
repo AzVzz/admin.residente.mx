@@ -291,6 +291,9 @@ const FormularioRevistaBannerNueva = lazy(
     import("./componentes/residente/componentes/compFormularioMain/FormularioRevistaBanner"),
 );
 const CrisisRestaurantera = lazy(() => import("./componentes/residente/B2B/CrisisRestaurantera"));
+const EtiquetaRestauranteraB2B = lazy(
+  () => import("./componentes/residente/B2B/EtiquetaRestauranteraB2B"),
+);
 const B2BDashboard = lazy(
   () => import("./componentes/residente/B2B/B2BDashboard"),
 );
@@ -1232,6 +1235,14 @@ function App() {
 
               {/* Videos de Crisis restaurantera (botón «8 fuerzas» del dashboard) */}
               <Route path="/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera" element={<CrisisRestaurantera />} />
+              <Route
+                path="/dashboardb2b/etiqueta-restaurantera"
+                element={
+                  <B2BRoute>
+                    <EtiquetaRestauranteraB2B />
+                  </B2BRoute>
+                }
+              />
               {/* Ruta anterior: redirige a la nueva para que la URL siempre muestre el título */}
               <Route path="/dashboardb2b/crisis-restaurantera" element={<Navigate to="/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera" replace />} />
 
