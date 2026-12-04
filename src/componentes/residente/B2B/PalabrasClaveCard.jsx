@@ -39,7 +39,7 @@ export default function PalabrasClaveCard({ restaurante, restaurantes = [], isLo
             {sitios.length > 1 && <h3 className="mb-2 text-sm font-semibold">{sitio.nombre_restaurante}</h3>}
             {tags.length > 0 ? (
               <ul className="flex flex-wrap justify-center gap-1.5" aria-label={`Palabras clave de ${sitio.nombre_restaurante || "tu página web"}`}>
-                {tags.map((tag) => <li key={tag} className="max-w-full break-words rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-medium text-purple-800">{tag}</li>)}
+                {tags.map((tag) => <li key={tag} className="max-w-full break-words rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-medium text-black">{tag}</li>)}
               </ul>
             ) : <p className="text-sm text-neutral-500">Aún no tienes palabras clave.</p>}
             <button type="button" onClick={() => navigate(`/formulario/${sitio.slug}#seccion-smart-tags`)} className="mt-4 w-full cursor-pointer rounded-xl border border-black/5 bg-[#D2D3D6] px-3 py-2 text-sm font-semibold text-neutral-900 shadow-[0_4px_10px_rgba(15,23,42,0.12)] hover:bg-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
