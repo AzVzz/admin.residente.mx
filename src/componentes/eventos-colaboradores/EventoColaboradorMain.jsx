@@ -14,6 +14,7 @@ import { CATEGORIAS, FORMATOS } from "./ListaEventosColaboradores";
 import { EVENTOS_DASHBOARD_BASE } from "./EventosDashboardLayout";
 import EventosEtiquetados from "./EventosEtiquetados";
 import PreviewNotaVivirConvivir from "./PreviewNotaVivirConvivir";
+import InstafotoVivirConvivir from "./InstafotoVivirConvivir";
 // Mismos componentes del editor de notas de Residente.
 import Titulo from "../residente/componentes/compFormularioMain/componentes/Titulo";
 import Subtitulo from "../residente/componentes/compFormularioMain/componentes/Subtitulo";
@@ -97,6 +98,7 @@ const EventoColaboradorMain = () => {
   const [imagenInfo, setImagenInfo] = useState(null);
   const [previewRota, setPreviewRota] = useState(false);
   const [archivoLocal, setArchivoLocal] = useState(null); // File original para el cropper
+  const [recorteBlob, setRecorteBlob] = useState(null); // recorte actual, para la imagen de redes
   const [subiendoImagen, setSubiendoImagen] = useState(false);
   const [loading, setLoading] = useState(esEdicion);
   const [isPosting, setIsPosting] = useState(false);
@@ -172,6 +174,7 @@ const EventoColaboradorMain = () => {
     if (uploadRecorteRef.current) clearTimeout(uploadRecorteRef.current);
     setError(null);
     setArchivoLocal(file);
+    setRecorteBlob(null);
     setImagenInfo(null);
     setPreviewRota(false);
     if (fileRef.current) fileRef.current.value = "";
@@ -203,6 +206,7 @@ const EventoColaboradorMain = () => {
 
   const onRecorteListo = ({ blob }) => {
     if (!blob) return;
+    setRecorteBlob(blob);
     if (uploadRecorteRef.current) clearTimeout(uploadRecorteRef.current);
     // Espera a que dejen de mover/zoom antes de subir (el cropper ya debouncea 200ms).
     uploadRecorteRef.current = setTimeout(() => {
@@ -213,6 +217,7 @@ const EventoColaboradorMain = () => {
   const quitarImagen = () => {
     if (uploadRecorteRef.current) clearTimeout(uploadRecorteRef.current);
     setArchivoLocal(null);
+    setRecorteBlob(null);
     setImagen(null);
     setPreviewRota(false);
     setImagenCambiada(true);
@@ -500,6 +505,16 @@ const EventoColaboradorMain = () => {
                     />
                   </div>
                 </div>
+              </div>
+
+              <div className="pb-4">
+                <InstafotoVivirConvivir
+                  imagenBlob={recorteBlob}
+                  imagenUrl={imagen ? urlImagenEvento(imagen.imagen_url) : null}
+                  titulo={tituloPreview}
+                  categoria={CATEGORIAS.find(([val]) => val === categoriaPreview)?.[1] || ""}
+                  stickers={stickersPreview}
+                />
               </div>
 
               <div className="pb-4">

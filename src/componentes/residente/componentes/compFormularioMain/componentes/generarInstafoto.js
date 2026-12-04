@@ -1,4 +1,4 @@
-const FUENTE_BOLD = "NeueHaasGroteskDisplayPro75Bold";
+export const FUENTE_BOLD = "NeueHaasGroteskDisplayPro75Bold";
 const TEMAS = {
   oscuro: { fondo: "#000000", texto: "#FFFFFF" },
   claro: { fondo: "#FFFFFF", texto: "#000000" },
@@ -39,7 +39,7 @@ const ETIQUETAS_FORMATO = {
   favoritos: "FAVORITOS",
 };
 
-const cargarImagen = (src) =>
+export const cargarImagen = (src) =>
   new Promise((resolve, reject) => {
     const imagen = new Image();
     imagen.onload = () => resolve(imagen);
@@ -47,7 +47,7 @@ const cargarImagen = (src) =>
     imagen.src = src;
   });
 
-const crearLogoNegro = (imagenLogo) => {
+export const crearLogoNegro = (imagenLogo) => {
   const medida = 96;
   const canvas = document.createElement("canvas");
   canvas.width = medida;
@@ -119,7 +119,7 @@ const crearLogoBlanco = (imagenLogo) => {
   return canvas;
 };
 
-const dividirTexto = (ctx, texto, anchoMaximo) => {
+export const dividirTexto = (ctx, texto, anchoMaximo) => {
   const palabras = String(texto || "").trim().split(/\s+/);
   const lineas = [];
   let linea = "";
@@ -157,7 +157,7 @@ const obtenerTipoNota = (tipoNota) => {
   return tipo.toUpperCase();
 };
 
-const dibujarCoverEnArea = (ctx, imagen, x, y, ancho, alto) => {
+export const dibujarCoverEnArea = (ctx, imagen, x, y, ancho, alto) => {
   const anchoOriginal = imagen.naturalWidth || imagen.width;
   const altoOriginal = imagen.naturalHeight || imagen.height;
   const escala = Math.max(ancho / anchoOriginal, alto / altoOriginal);
@@ -331,13 +331,13 @@ const dibujarStory = (
   );
 };
 
-const esperarFuentes = async () => {
+export const esperarFuentes = async () => {
   if (!document.fonts) return;
 
   await document.fonts.load(`700 64px "${FUENTE_BOLD}"`);
 };
 
-const canvasAArchivo = (canvas, nombre) =>
+export const canvasAArchivo = (canvas, nombre) =>
   new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
