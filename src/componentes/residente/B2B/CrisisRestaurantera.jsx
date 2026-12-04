@@ -105,7 +105,7 @@ const CrisisRestaurantera = () => {
                 )}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                  className="pointer-events-none absolute left-3 top-3"
                 >
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/80 shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
                     <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5 fill-[#FFF200]">
