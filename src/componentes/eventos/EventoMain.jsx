@@ -209,6 +209,7 @@ const EventoMain = () => {
       lugar_evento: formData.lugarEvento?.trim() || null,
       fecha_inicio_evento: formatWithTimezone(formData.fechaInicioEvento, zonaHoraria, false),
       fecha_fin_evento: formatWithTimezone(formData.fechaFinEvento, zonaHoraria, true),
+      activo_manual: true,
       secciones_categorias: restauranteSeleccionado?.secciones_categorias || undefined,
       tipografia_bold: formData.tipografia_bold !== false,
       seo_alt_text: formData.seo_alt_text?.trim() || null,

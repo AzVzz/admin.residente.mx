@@ -1,6 +1,10 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { eventosColaboradoresGetTodas, urlImagenEvento } from "../api/eventosColaboradoresApi";
+import {
+  eventosColaboradoresGetTodas,
+  eventoColaboradorEditar,
+  urlImagenEvento,
+} from "../api/eventosColaboradoresApi";
 import ResponsiveImg from "../ResponsiveImg";
 import { useAuth } from "../Context";
 import { EVENTOS_DASHBOARD_BASE } from "./EventosDashboardLayout";
@@ -74,6 +78,8 @@ const ListaEventosColaboradores = ({ modo = "notas" }) => {
   const [formato, setFormato] = useState("");
   const [estadoEditorial, setEstadoEditorial] = useState("");
   const [busqueda, setBusqueda] = useState("");
+  const [togglingId, setTogglingId] = useState(null);
+  const [accionError, setAccionError] = useState(null);
 
   const cargar = useCallback(async () => {
     setLoading(true);
@@ -116,8 +122,67 @@ const ListaEventosColaboradores = ({ modo = "notas" }) => {
       ? new Date(fecha).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })
       : "Sin fecha";
 
+  const publicarODespublicar = async (e, nota) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setAccionError(null);
+    const publicar = nota.estado_editorial !== "publicado";
+    if (publicar && esEventos && !nota.fecha_inicio_evento) {
+      setAccionError(
+        `"${nota.titulo || "Este evento"}" no tiene fecha. Ábrelo, pon la fecha del evento y luego publícalo para que salga en el calendario.`,
+      );
+      return;
+    }
+    setTogglingId(nota.id);
+    try {
+      const actualizado = await eventoColaboradorEditar(
+        nota.id,
+        {
+          estado_editorial: publicar ? "publicado" : "borrador",
+          activo_manual: true,
+          ...(publicar && nota.fecha_inicio_evento
+            ? { fecha_inicio_evento: nota.fecha_inicio_evento }
+            : {}),
+        },
+        token,
+      );
+      setNotas((prev) =>
+        prev.map((n) =>
+          n.id === nota.id
+            ? {
+                ...n,
+                estado_editorial: actualizado?.estado_editorial || (publicar ? "publicado" : "borrador"),
+                activo_manual: true,
+              }
+            : n,
+        ),
+      );
+    } catch (err) {
+      setAccionError(err.message || "No se pudo cambiar el estado");
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   return (
     <div>
+      {esEventos && (
+        <p className="text-sm text-gray-600 mb-3">
+          Solo los eventos <strong>Publicados</strong> con <strong>fecha</strong> aparecen en el calendario de la agenda.
+        </p>
+      )}
+      {accionError && (
+        <div className="bg-amber-50 border border-amber-300 text-amber-900 px-4 py-3 rounded mb-4 flex items-start justify-between gap-3">
+          <span>{accionError}</span>
+          <button
+            type="button"
+            onClick={() => setAccionError(null)}
+            className="underline font-medium cursor-pointer shrink-0"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
       <div className="bg-white rounded-lg border border-gray-200 p-4 mb-4 flex flex-wrap gap-3 items-end">
         <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
           Categoría
@@ -237,6 +302,22 @@ const ListaEventosColaboradores = ({ modo = "notas" }) => {
                             {nota.lugar_evento && (
                               <p className="text-xs text-gray-500 truncate mt-1">📍 {nota.lugar_evento}</p>
                             )}
+                            <button
+                              type="button"
+                              onClick={(ev) => publicarODespublicar(ev, nota)}
+                              disabled={togglingId === nota.id}
+                              className={`mt-3 w-full px-3 py-2 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                                publicado
+                                  ? "bg-gray-100 text-gray-800 hover:bg-gray-200"
+                                  : "bg-green-600 text-white hover:bg-green-700"
+                              }`}
+                            >
+                              {togglingId === nota.id
+                                ? "Guardando..."
+                                : publicado
+                                  ? "Pasar a borrador"
+                                  : "Publicar en agenda"}
+                            </button>
                           </div>
                         </div>
                       </div>
