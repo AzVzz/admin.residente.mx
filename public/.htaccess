@@ -6,6 +6,12 @@
   # No redirigir assets estáticos (evita servir HTML en vez de JS/CSS)
   RewriteRule \.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|map|json)$ - [L]
   RewriteRule ^index\.html$ - [L]
+
+  # WhatsApp / redes: HTML con og:image de la conferencia 8 fuerzas
+  # (Plesk/Apache sirve httpdocs; sin esto cae al index.html de Crisis Restaurantera)
+  RewriteRule ^8-fuerzas/?$ og/8-fuerzas.html [L]
+  RewriteRule ^dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/?$ og/8-fuerzas.html [L]
+
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /index.html [L]

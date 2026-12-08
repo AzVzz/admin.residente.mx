@@ -78,40 +78,58 @@ jobs:
               mv "${CONF}.new" "$CONF"
             fi
 
-            # Preview de WhatsApp para 8 fuerzas (mismo patrón que crisis: HTML con og:image).
-            if ! grep -q 8_FUERZAS_OG_V2 "$CONF"; then
-              cp "$CONF" "${CONF}.bak-8-fuerzas-og-v2"
+            # Preview de WhatsApp para 8 fuerzas.
+            # V3: fuerza reescritura aunque exista un bloque viejo (V1/V2).
+            if ! grep -q 8_FUERZAS_OG_V3 "$CONF"; then
+              cp "$CONF" "${CONF}.bak-8-fuerzas-og-v3"
+              # Quita bloques previos de 8-fuerzas para no duplicar location.
+              awk '
+                BEGIN { skip = 0 }
+                /8_FUERZAS_OG/ { skip = 1; next }
+                skip == 1 && /location = \/admin\/8-fuerzas/ { next }
+                skip == 1 && /location = \/admin\/dashboardb2b\/8-fuerzas/ { next }
+                skip == 1 && /try_files \/admin\/(og\/)?8-fuerzas/ { next }
+                skip == 1 && /rewrite \^ \/admin\/8-fuerzas-og/ { next }
+                skip == 1 && /return 302 \/admin\/dashboardb2b\/8-fuerzas/ { next }
+                skip == 1 && /^[[:space:]]*add_header Cache-Control/ { next }
+                skip == 1 && /^[[:space:]]*add_header Pragma/ { next }
+                skip == 1 && /^[[:space:]]*\}/ { skip = 0; next }
+                skip == 1 { next }
+                { print }
+              ' "$CONF" > "${CONF}.stripped"
               awk '
                 BEGIN { done = 0 }
                 done == 0 && index($0, "location /admin/") {
-                  print "    # 8_FUERZAS_OG_V2: vista previa WhatsApp de la conferencia en video"
+                  print "    # 8_FUERZAS_OG_V3: vista previa WhatsApp de la conferencia en video"
                   print "    location = /admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera {"
                   print "        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;"
-                  print "        try_files /admin/og/8-fuerzas.html =404;"
+                  print "        try_files /admin/og/8-fuerzas.html /admin/8-fuerzas/index.html =404;"
                   print "    }"
                   print "    location = /admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/ {"
                   print "        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;"
-                  print "        try_files /admin/og/8-fuerzas.html =404;"
+                  print "        try_files /admin/og/8-fuerzas.html /admin/8-fuerzas/index.html =404;"
                   print "    }"
                   print "    location = /admin/8-fuerzas {"
                   print "        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;"
-                  print "        try_files /admin/og/8-fuerzas.html =404;"
+                  print "        try_files /admin/8-fuerzas/index.html /admin/og/8-fuerzas.html =404;"
                   print "    }"
                   print "    location = /admin/8-fuerzas/ {"
                   print "        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;"
-                  print "        try_files /admin/og/8-fuerzas.html =404;"
+                  print "        try_files /admin/8-fuerzas/index.html /admin/og/8-fuerzas.html =404;"
                   print "    }"
                   done = 1
                 }
                 { print }
                 END { if (done == 0) exit 1 }
-              ' "$CONF" > "${CONF}.new"
+              ' "${CONF}.stripped" > "${CONF}.new"
+              rm -f "${CONF}.stripped"
               if docker run --rm --network host \
                 -v "${CONF}.new":/etc/nginx/conf.d/default.conf:ro \
                 residentemx/residente-admin-mx:latest nginx -t; then
                 mv "${CONF}.new" "$CONF"
+                echo "OK: nginx conf actualizado con 8_FUERZAS_OG_V3"
               else
-                echo "WARN: nginx -t fallo al inyectar 8_FUERZAS_OG_V2; se deja conf anterior"
+                echo "WARN: nginx -t fallo al inyectar 8_FUERZAS_OG_V3; se deja conf anterior"
                 rm -f "${CONF}.new"
               fi
             fi
@@ -136,5 +154,17 @@ jobs:
               echo "WARN: no se listo index-*.js (revisar build), pero el container ya esta up"
               docker exec residente-admin ls -la /usr/share/nginx/html/admin/ || true
             fi
+
+            # Sincroniza el build nuevo a httpdocs de Plesk (WhatsApp pega a Plesk).
+            for DOCROOT in \
+              /var/www/vhosts/residente.mx/httpdocs/admin \
+              /var/www/vhosts/admin.residente.mx/httpdocs \
+              /var/www/vhosts/admin.residente.mx/httpdocs/admin
+            do
+              if [ -d "$DOCROOT" ]; then
+                echo "Sync httpdocs: $DOCROOT"
+                docker cp residente-admin:/usr/share/nginx/html/admin/. "$DOCROOT/" || true
+              fi
+            done
 
             docker image prune -f
