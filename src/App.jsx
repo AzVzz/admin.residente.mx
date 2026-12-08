@@ -436,7 +436,8 @@ function App() {
     location.pathname === "/fisl" ||
     location.pathname.startsWith("/crisis-restaurantera") ||
     location.pathname === "/dashboardb2b/crisis-restaurantera" ||
-    location.pathname === "/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera";
+    location.pathname === "/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera" ||
+    location.pathname === "/8-fuerzas";
 
   return (
     <DataProvider>
@@ -1234,6 +1235,7 @@ function App() {
               />
 
               {/* Videos de Crisis restaurantera (botón «8 fuerzas» del dashboard) */}
+              <Route path="/8-fuerzas" element={<CrisisRestaurantera />} />
               <Route path="/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera" element={<CrisisRestaurantera />} />
               <Route
                 path="/dashboardb2b/etiqueta-restaurantera"
