@@ -78,9 +78,9 @@ jobs:
               mv "${CONF}.new" "$CONF"
             fi
 
-            # Preview de WhatsApp para 8 fuerzas (V4: alias sin redirect a :5173).
-            if ! grep -q 8_FUERZAS_OG_V4 "$CONF"; then
-              cp "$CONF" "${CONF}.bak-8-fuerzas-og-v4"
+            # Preview WhatsApp 8 fuerzas (V5: alias a og/8-fuerzas.html, sin carpetas).
+            if ! grep -q 8_FUERZAS_OG_V5 "$CONF"; then
+              cp "$CONF" "${CONF}.bak-8-fuerzas-og-v5"
               awk '
                 BEGIN { skip = 0 }
                 /8_FUERZAS_OG/ { skip = 1; next }
@@ -88,8 +88,6 @@ jobs:
                 skip == 1 && /try_files \/admin\// { next }
                 skip == 1 && /alias \/usr\/share\/nginx\/html\/admin\// { next }
                 skip == 1 && /default_type text\/html/ { next }
-                skip == 1 && /rewrite \^ \/admin\/8-fuerzas-og/ { next }
-                skip == 1 && /return 302 \/admin\/dashboardb2b\/8-fuerzas/ { next }
                 skip == 1 && /^[[:space:]]*add_header / { next }
                 skip == 1 && /^[[:space:]]*absolute_redirect/ { next }
                 skip == 1 && /^[[:space:]]*port_in_redirect/ { next }
@@ -101,29 +99,29 @@ jobs:
               awk '
                 BEGIN { done = 0 }
                 done == 0 && index($0, "location /admin/") {
-                  print "    # 8_FUERZAS_OG_V4: og:image sin redirect raro a :5173"
+                  print "    # 8_FUERZAS_OG_V5: og:image sin 301 a :5173"
                   print "    absolute_redirect off;"
                   print "    port_in_redirect off;"
                   print "    server_name_in_redirect off;"
                   print "    location = /admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera {"
                   print "        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;"
                   print "        default_type text/html;"
-                  print "        alias /usr/share/nginx/html/admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/index.html;"
+                  print "        alias /usr/share/nginx/html/admin/og/8-fuerzas.html;"
                   print "    }"
                   print "    location = /admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/ {"
                   print "        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;"
                   print "        default_type text/html;"
-                  print "        alias /usr/share/nginx/html/admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/index.html;"
+                  print "        alias /usr/share/nginx/html/admin/og/8-fuerzas.html;"
                   print "    }"
                   print "    location = /admin/8-fuerzas {"
                   print "        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;"
                   print "        default_type text/html;"
-                  print "        alias /usr/share/nginx/html/admin/8-fuerzas/index.html;"
+                  print "        alias /usr/share/nginx/html/admin/og/8-fuerzas.html;"
                   print "    }"
                   print "    location = /admin/8-fuerzas/ {"
                   print "        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;"
                   print "        default_type text/html;"
-                  print "        alias /usr/share/nginx/html/admin/8-fuerzas/index.html;"
+                  print "        alias /usr/share/nginx/html/admin/og/8-fuerzas.html;"
                   print "    }"
                   done = 1
                 }
@@ -135,9 +133,9 @@ jobs:
                 -v "${CONF}.new":/etc/nginx/conf.d/default.conf:ro \
                 residentemx/residente-admin-mx:latest nginx -t; then
                 mv "${CONF}.new" "$CONF"
-                echo "OK: nginx conf actualizado con 8_FUERZAS_OG_V4"
+                echo "OK: nginx conf actualizado con 8_FUERZAS_OG_V5"
               else
-                echo "WARN: nginx -t fallo al inyectar 8_FUERZAS_OG_V4; se deja conf anterior"
+                echo "WARN: nginx -t fallo al inyectar 8_FUERZAS_OG_V5; se deja conf anterior"
                 rm -f "${CONF}.new"
               fi
             fi
@@ -172,6 +170,11 @@ jobs:
               if [ -d "$DOCROOT" ]; then
                 echo "Sync httpdocs: $DOCROOT"
                 docker cp residente-admin:/usr/share/nginx/html/admin/. "$DOCROOT/" || true
+                # Estas carpetas provocaban 301 a admin.residente.mx:5173 (WhatsApp vacío).
+                rm -rf \
+                  "$DOCROOT/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera" \
+                  "$DOCROOT/8-fuerzas" \
+                  "$DOCROOT/conferencia-video" || true
               fi
             done
 

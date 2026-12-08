@@ -2,30 +2,25 @@
   RewriteEngine On
   RewriteBase /admin/
 
-  # Evita el 301 automático a admin.residente.mx:5173 al agregar "/"
+  # Crítico: sin esto, las carpetas tipo 8-fuerzas/ hacen 301 a :5173
   DirectorySlash Off
 
-  # Excluir las rutas del backend/API
   RewriteRule ^api(/.*)?$ - [L]
-  # No redirigir assets estáticos (evita servir HTML en vez de JS/CSS)
   RewriteRule \.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|map|json)$ - [L]
   RewriteRule ^index\.html$ - [L]
 
-  # 8 fuerzas: servir el HTML con og:image (con o sin slash, SIN redirect)
-  RewriteRule ^dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/?$ dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/index.html [L]
-  RewriteRule ^8-fuerzas/?$ 8-fuerzas/index.html [L]
-  RewriteRule ^conferencia-video/?$ conferencia-video/index.html [L]
+  # Link que se comparte en WhatsApp → HTML con og:image (200, sin redirect)
+  RewriteRule ^dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/?$ og/8-fuerzas.html [L]
+  RewriteRule ^8-fuerzas/?$ og/8-fuerzas.html [L]
+  RewriteRule ^conferencia-video/?$ og/8-fuerzas.html [L]
 
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /admin/index.html [L]
 </IfModule>
 
-# El service worker, sus scripts y el HTML de entrada NUNCA deben cachearse:
-# así cada deploy se propaga de inmediato y los usuarios no quedan atrapados
-# en una versión vieja (síntomas: página en blanco o 404 tras un deploy).
 <IfModule mod_headers.c>
-  <FilesMatch "^(sw\.js|registerSW\.js|workbox-.+\.js|index\.html)$">
+  <FilesMatch "^(sw\.js|registerSW\.js|workbox-.+\.js|index\.html|.*8-fuerzas\.html)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
     Header set Pragma "no-cache"
     Header set Expires "0"

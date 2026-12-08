@@ -29,15 +29,13 @@ const CRISIS_OG_PAGES = [
     // Archivos físicos en varias rutas: Plesk no aplica bien los location de
     // nginx, y WhatsApp cachea URLs viejas. Carpetas con index.html sí resuelven.
     file: "og/8-fuerzas.html",
-    also: [
-      "8-fuerzas/index.html",
-      "conferencia-video/index.html",
-      "dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/index.html",
-    ],
+    // NO crear carpeta dashboardb2b/... : en Plesk eso dispara un 301 a
+    // admin.residente.mx:5173 y WhatsApp no puede leer el og:image.
+    also: ["8-fuerzas.html", "conferencia-video.html"],
     url: "https://residente.mx/admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera",
     title: "¿Por qué es cada vez más difícil ganar dinero con un restaurante?",
     image:
-      "https://residente.mx/admin/8-fuerzas-conferencia-video.jpg?v=20261208e",
+      "https://residente.mx/admin/8-fuerzas-conferencia-video.jpg?v=20261208f",
     alt: "Conferencia en video — 8 fuerzas que están transformando el negocio restaurantero",
     description:
       "8 fuerzas que están transformando el negocio restaurantero en Nuevo León y las estrategias para enfrentarlas.",

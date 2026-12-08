@@ -73,73 +73,86 @@ const CrisisRestaurantera = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#1F1F1F]">
-      <header className="bg-black px-4 py-5">
+      <header className="bg-black px-4 py-4 sm:py-5">
         <a href="https://residente.mx" className="mx-auto block w-fit" aria-label="Residente">
-          <img src="https://residente.mx/fotos/fotos-estaticas/residente-logos/blancos/fooddrinkmedia-logo-blanco.webp" alt="Residente. Food&Drink Media" className="h-9 w-auto" />
+          <img
+            src="https://residente.mx/fotos/fotos-estaticas/residente-logos/blancos/fooddrinkmedia-logo-blanco.webp"
+            alt="Residente. Food&Drink Media"
+            className="h-7 w-auto sm:h-9"
+          />
         </a>
       </header>
-      <main className="flex-1 px-4 py-12">
-      <h1 className="mx-auto mb-10 max-w-[900px] text-center font-bebas text-[40px] uppercase leading-none tracking-tight text-white">
-        8 Fuerzas que están cambiando la industria restaurantera
-      </h1>
 
-      {videos === null ? (
-        <p className="text-center font-roman text-white/60">Cargando videos…</p>
-      ) : videos.length === 0 ? (
-        <p className="text-center font-roman text-white/60">
-          Todavía no hay videos en este grupo.
-        </p>
-      ) : (
-        <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-          {videos.map((v) => {
-            const titulo = String(v.titulo || "").replace(/\s+/g, " ").trim();
-            const duracion = formatearDuracion(v.duracion_segundos);
-            return (
-            <a
-              key={v.id}
-              href={`https://residente.mx/videos/video-${v.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={titulo || `Video ${v.id}`}
-              className="group block"
-            >
-              <div className="relative aspect-[4/3] overflow-hidden bg-[#FFF200] transition-transform duration-200 group-hover:scale-[1.03]">
-                {v.imagen && (
-                  <img
-                    src={v.imagen}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover"
-                    loading="lazy"
-                  />
-                )}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-3"
+      <main className="flex-1 px-3 py-6 sm:px-4 sm:py-12">
+        <h1 className="mx-auto mb-6 max-w-[900px] text-center font-bebas text-[28px] uppercase leading-[0.95] tracking-tight text-white sm:mb-10 sm:text-[40px]">
+          8 Fuerzas que están cambiando la industria restaurantera
+        </h1>
+
+        {videos === null ? (
+          <p className="text-center font-roman text-white/60">Cargando videos…</p>
+        ) : videos.length === 0 ? (
+          <p className="text-center font-roman text-white/60">
+            Todavía no hay videos en este grupo.
+          </p>
+        ) : (
+          <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-8 lg:grid-cols-3 xl:grid-cols-4">
+            {videos.map((v) => {
+              const titulo = String(v.titulo || "").replace(/\s+/g, " ").trim();
+              const duracion = formatearDuracion(v.duracion_segundos);
+              return (
+                <a
+                  key={v.id}
+                  href={`https://residente.mx/videos/video-${v.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={titulo || `Video ${v.id}`}
+                  className="group block"
                 >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/80 shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
-                    <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5 fill-[#FFF200]">
-                      <path d="M7 4.5v15l12-7.5z" />
-                    </svg>
-                  </span>
-                </span>
-                {duracion && (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-3 font-roman text-[14px] leading-none text-black/75"
-                  >
-                    {duracion}
-                  </span>
-                )}
-              </div>
-            </a>
-            );
-          })}
-        </div>
-      )}
+                  <div className="relative aspect-[16/10] overflow-hidden bg-[#FFF200] transition-transform duration-200 sm:aspect-[4/3] group-hover:scale-[1.02] sm:group-hover:scale-[1.03]">
+                    {v.imagen && (
+                      <img
+                        src={v.imagen}
+                        alt=""
+                        className="absolute inset-0 h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    )}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-2 top-2 sm:left-3 sm:top-3"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/80 shadow-[0_2px_8px_rgba(0,0,0,0.35)] sm:h-11 sm:w-11">
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="ml-0.5 h-3.5 w-3.5 fill-[#FFF200] sm:h-5 sm:w-5"
+                        >
+                          <path d="M7 4.5v15l12-7.5z" />
+                        </svg>
+                      </span>
+                    </span>
+                    {duracion && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2 top-2 rounded bg-black/55 px-1.5 py-0.5 font-roman text-[11px] leading-none text-white sm:right-3 sm:top-3 sm:bg-transparent sm:px-0 sm:py-0 sm:text-[14px] sm:text-black/75"
+                      >
+                        {duracion}
+                      </span>
+                    )}
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        )}
       </main>
-      <footer className="bg-black px-4 py-8 text-center">
-        <img src="https://residente.mx/fotos/fotos-estaticas/residente-logos/blancos/fooddrinkmedia-logo-blanco.webp" alt="Residente. Food&Drink Media" className="mx-auto h-7 w-auto opacity-90" />
-        <p className="mt-3 font-roman text-[13px] text-white/50">
+
+      <footer className="bg-black px-4 py-6 text-center sm:py-8">
+        <img
+          src="https://residente.mx/fotos/fotos-estaticas/residente-logos/blancos/fooddrinkmedia-logo-blanco.webp"
+          alt="Residente. Food&Drink Media"
+          className="mx-auto h-6 w-auto opacity-90 sm:h-7"
+        />
+        <p className="mt-3 font-roman text-[12px] text-white/50 sm:text-[13px]">
           © {new Date().getFullYear()} Residente. Todos los derechos reservados.
         </p>
       </footer>
