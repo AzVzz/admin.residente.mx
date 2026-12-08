@@ -5,17 +5,17 @@ import { palabrasClaveB2bGet } from "../../api/palabrasClaveB2bGet";
 import { restauranteSmartTagsPut } from "../../api/restauranteSmartTagsPut";
 
 const PESTANAS = [
-  { id: "propias", label: "Tus palabras" },
+  { id: "propias", label: "Lo que buscan" },
   { id: "oportunidades", label: "Oportunidades" },
   { id: "competencia", label: "Negocios como el tuyo" },
-  { id: "sugerencias", label: "Sugerencias IA" },
+  { id: "sugerencias", label: "Te sugiero" },
 ];
 
 const DESCRIPCIONES = {
-  propias: "Búsquedas reales de Google con las que apareció tu página en los últimos 90 días.",
+  propias: "Esto es lo que la gente escribe en Google cuando aparece tu página (últimos 90 días).",
   oportunidades: "Ya apareces con estas búsquedas, pero lejos de los primeros lugares. Úsalas en tu página para subir.",
   competencia: "Búsquedas que llevan gente a negocios similares al tuyo (misma comida o zona) y que tú todavía no tienes.",
-  sugerencias: "Frases recomendadas por IA para que Google, ChatGPT, Gemini y Claude te encuentren y te recomienden.",
+  sugerencias: "Te sugiero estas frases para tu página. En cada una te explico por qué.",
 };
 
 const formato = (n) => Number(n || 0).toLocaleString("es-MX");
@@ -49,7 +49,7 @@ function TablaBusquedas({ filas, columnas, onAgregar, yaIncluyeTag, savingTag })
       <table className="w-full min-w-[520px] text-left text-sm">
         <thead className="sticky top-0 bg-neutral-50">
           <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wide text-neutral-500">
-            <th className="px-4 py-3 font-semibold">Búsqueda</th>
+            <th className="px-4 py-3 font-semibold">Lo que la gente busca</th>
             {columnas.map((c) => (
               <th key={c.key} className="px-3 py-3 text-right font-semibold whitespace-nowrap">
                 {c.label}
@@ -114,19 +114,37 @@ function Sugerencias({ items, onAgregar, yaIncluyeTag, savingTag }) {
     }
   };
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid gap-3">
       {items.map((s) => (
         <li
           key={s.palabra}
           className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 transition-colors hover:border-neutral-300 hover:bg-white"
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="font-semibold leading-snug text-neutral-900">{s.palabra}</p>
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
+                Te sugiero esta
+              </p>
+              <p className="mt-1 text-base font-semibold leading-snug text-neutral-900">{s.palabra}</p>
+              <div className="mt-3 rounded-xl bg-white px-3 py-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
+                  Por qué te la sugiero
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-neutral-700">
+                  {s.por_que || "Encaja con tu negocio y con cómo te buscan hoy en Google."}
+                </p>
+              </div>
+              {s.donde_usarla && (
+                <p className="mt-2 inline-flex rounded-full bg-[#fff200]/70 px-2.5 py-0.5 text-[11px] font-medium text-neutral-800">
+                  Dónde usarla: {s.donde_usarla}
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => copiar(s.palabra)}
-                className="shrink-0 cursor-pointer rounded-lg bg-black px-2.5 py-1 text-xs font-semibold text-white hover:bg-neutral-800"
+                className="cursor-pointer rounded-lg bg-black px-2.5 py-1 text-xs font-semibold text-white hover:bg-neutral-800"
               >
                 {copiada === s.palabra ? "Copiada" : "Copiar"}
               </button>
@@ -136,7 +154,7 @@ function Sugerencias({ items, onAgregar, yaIncluyeTag, savingTag }) {
                   onClick={() => onAgregar(s.palabra)}
                   disabled={yaIncluyeTag?.(s.palabra) || normalizarTag(s.palabra) === savingTag}
                   className={[
-                    "shrink-0 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold",
+                    "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold",
                     yaIncluyeTag?.(s.palabra)
                       ? "cursor-not-allowed bg-neutral-100 text-neutral-500"
                       : "bg-[#fff200] text-neutral-900 hover:brightness-95",
@@ -148,12 +166,6 @@ function Sugerencias({ items, onAgregar, yaIncluyeTag, savingTag }) {
               )}
             </div>
           </div>
-          {s.por_que && <p className="mt-2 text-xs leading-relaxed text-neutral-600">{s.por_que}</p>}
-          {s.donde_usarla && (
-            <p className="mt-2 inline-flex rounded-full bg-[#fff200]/70 px-2.5 py-0.5 text-[11px] font-medium text-neutral-800">
-              {s.donde_usarla}
-            </p>
-          )}
         </li>
       ))}
     </ul>
@@ -422,7 +434,14 @@ export default function PalabrasClaveModal({ restaurante, viewAsUserId = null, o
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
           {!isLoading && datos && !datos.fueraDePropiedad && (
-            <p className="mb-4 max-w-3xl text-sm leading-relaxed text-neutral-600">{DESCRIPCIONES[pestana]}</p>
+            <div className="mb-4 max-w-3xl space-y-1">
+              <p className="text-sm leading-relaxed text-neutral-600">{DESCRIPCIONES[pestana]}</p>
+              <p className="text-xs text-neutral-500">
+                {pestana === "sugerencias"
+                  ? "Toca Agregar para guardar la sugerencia en tus Smart Tags."
+                  : "Toca una búsqueda para agregarla a tus palabras clave."}
+              </p>
+            </div>
           )}
           {!isLoading && tagError && (
             <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
