@@ -34,10 +34,10 @@ const CRISIS_OG_PAGES = [
       "conferencia-video/index.html",
       "dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/index.html",
     ],
-    url: "https://residente.mx/admin/conferencia-video/",
+    url: "https://residente.mx/admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera",
     title: "¿Por qué es cada vez más difícil ganar dinero con un restaurante?",
     image:
-      "https://residente.mx/admin/8-fuerzas-conferencia-video.jpg?v=20261208d",
+      "https://residente.mx/admin/8-fuerzas-conferencia-video.jpg?v=20261208e",
     alt: "Conferencia en video — 8 fuerzas que están transformando el negocio restaurantero",
     description:
       "8 fuerzas que están transformando el negocio restaurantero en Nuevo León y las estrategias para enfrentarlas.",

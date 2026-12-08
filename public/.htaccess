@@ -1,16 +1,20 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /admin/
+
+  # Evita el 301 automático a admin.residente.mx:5173 al agregar "/"
+  DirectorySlash Off
+
   # Excluir las rutas del backend/API
   RewriteRule ^api(/.*)?$ - [L]
   # No redirigir assets estáticos (evita servir HTML en vez de JS/CSS)
   RewriteRule \.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|map|json)$ - [L]
   RewriteRule ^index\.html$ - [L]
 
-  # Sin slash → con slash (evita el 301 roto a admin.residente.mx:5173)
-  RewriteRule ^8-fuerzas$ https://residente.mx/admin/8-fuerzas/ [R=301,L]
-  RewriteRule ^conferencia-video$ https://residente.mx/admin/conferencia-video/ [R=301,L]
-  RewriteRule ^dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera$ https://residente.mx/admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/ [R=301,L]
+  # 8 fuerzas: servir el HTML con og:image (con o sin slash, SIN redirect)
+  RewriteRule ^dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/?$ dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/index.html [L]
+  RewriteRule ^8-fuerzas/?$ 8-fuerzas/index.html [L]
+  RewriteRule ^conferencia-video/?$ conferencia-video/index.html [L]
 
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
