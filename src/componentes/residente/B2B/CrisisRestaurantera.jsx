@@ -125,7 +125,7 @@ const CrisisRestaurantera = () => {
                 {duracion && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-3 font-roman text-[11px] leading-none text-black/75"
+                    className="pointer-events-none absolute right-3 top-3 font-roman text-[14px] leading-none text-black/75"
                   >
                     {duracion}
                   </span>
