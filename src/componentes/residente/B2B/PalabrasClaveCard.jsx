@@ -24,6 +24,16 @@ export default function PalabrasClaveCard({ restaurante, restaurantes = [], isLo
   // undefined = cerrado; null = micrositio sin restaurante; objeto = restaurante.
   const [analisis, setAnalisis] = useState(undefined);
   const cerrarAnalisis = useCallback(() => setAnalisis(undefined), []);
+  const [smartTagsOverrides, setSmartTagsOverrides] = useState({});
+
+  const keySitio = (s) => (s?.id != null ? String(s.id) : s?.slug || "");
+  const handleTagsUpdated = useCallback((restauranteId, newTags) => {
+    if (restauranteId == null) return;
+    setSmartTagsOverrides((prev) => ({
+      ...prev,
+      [String(restauranteId)]: Array.isArray(newTags) ? newTags : [],
+    }));
+  }, []);
 
   const botonGoogle = (sitio) => (
     <button type="button" onClick={() => setAnalisis(sitio)} className={CLASE_BOTON_GOOGLE}>
@@ -47,7 +57,9 @@ export default function PalabrasClaveCard({ restaurante, restaurantes = [], isLo
           {botonGoogle(null)}
         </>
       ) : sitios.map((sitio) => {
-        const tags = normalizeTags(sitio.smart_tags);
+        const key = keySitio(sitio);
+        const overrideTags = Object.prototype.hasOwnProperty.call(smartTagsOverrides, key) ? smartTagsOverrides[key] : null;
+        const tags = overrideTags != null ? normalizeTags(overrideTags) : normalizeTags(sitio.smart_tags);
         return (
           <div key={sitio.id || sitio.slug} className="mt-3">
             {sitios.length > 1 && <h3 className="mb-2 text-sm font-semibold">{sitio.nombre_restaurante}</h3>}
@@ -64,7 +76,12 @@ export default function PalabrasClaveCard({ restaurante, restaurantes = [], isLo
         );
       })}
       {analisis !== undefined && (
-        <PalabrasClaveModal restaurante={analisis} viewAsUserId={viewAsUserId} onCerrar={cerrarAnalisis} />
+        <PalabrasClaveModal
+          restaurante={analisis}
+          viewAsUserId={viewAsUserId}
+          onCerrar={cerrarAnalisis}
+          onTagsUpdated={handleTagsUpdated}
+        />
       )}
     </section>
   );

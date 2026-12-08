@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../../Context";
 import { palabrasClaveB2bGet } from "../../api/palabrasClaveB2bGet";
+import { restauranteSmartTagsPut } from "../../api/restauranteSmartTagsPut";
 
 const PESTANAS = [
   { id: "propias", label: "Tus palabras" },
@@ -19,6 +20,22 @@ const DESCRIPCIONES = {
 
 const formato = (n) => Number(n || 0).toLocaleString("es-MX");
 
+const normalizarTag = (value) => String(value || "").trim().toLowerCase();
+const normalizeTags = (value) => {
+  if (Array.isArray(value)) {
+    return [...new Set(value.map((t) => normalizarTag(t)).filter(Boolean))];
+  }
+  if (typeof value !== "string") return [];
+  if (!value.trim()) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? normalizeTags(parsed) : [];
+  } catch {
+    // fallback: lista separada por coma
+    return [...new Set(value.split(",").map((t) => normalizarTag(t)).filter(Boolean))];
+  }
+};
+
 const clasePosicion = (pos) => {
   const n = Number(pos || 0);
   if (n > 0 && n <= 3) return "bg-emerald-50 text-emerald-800";
@@ -26,7 +43,7 @@ const clasePosicion = (pos) => {
   return "bg-neutral-100 text-neutral-700";
 };
 
-function TablaBusquedas({ filas, columnas }) {
+function TablaBusquedas({ filas, columnas, onAgregar, yaIncluyeTag, savingTag }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-neutral-200">
       <table className="w-full min-w-[520px] text-left text-sm">
@@ -44,7 +61,26 @@ function TablaBusquedas({ filas, columnas }) {
           {filas.map((f, i) => (
             <React.Fragment key={`${f.query}-${i}`}>
               <tr className="border-b border-neutral-100 align-top transition-colors hover:bg-neutral-50/80">
-                <td className="px-4 py-3 font-medium text-neutral-900">{f.query}</td>
+                <td className="px-4 py-3 font-medium text-neutral-900">
+                  {onAgregar ? (
+                    <button
+                      type="button"
+                      onClick={() => onAgregar(f.query)}
+                      disabled={yaIncluyeTag?.(f.query) || normalizarTag(f.query) === savingTag}
+                      className={[
+                        "max-w-[520px] truncate text-left hover:underline",
+                        yaIncluyeTag?.(f.query)
+                          ? "cursor-not-allowed opacity-60 hover:underline"
+                          : "cursor-pointer",
+                      ].join(" ")}
+                      title={yaIncluyeTag?.(f.query) ? "Ya está agregada" : "Agregar a tus palabras clave"}
+                    >
+                      {f.query}
+                    </button>
+                  ) : (
+                    f.query
+                  )}
+                </td>
                 {columnas.map((c) => (
                   <td key={c.key} className="px-3 py-3 text-right tabular-nums whitespace-nowrap text-neutral-800">
                     {c.render ? c.render(f) : formato(f[c.key])}
@@ -66,7 +102,7 @@ function TablaBusquedas({ filas, columnas }) {
   );
 }
 
-function Sugerencias({ items }) {
+function Sugerencias({ items, onAgregar, yaIncluyeTag, savingTag }) {
   const [copiada, setCopiada] = useState(null);
   const copiar = async (texto) => {
     try {
@@ -86,13 +122,31 @@ function Sugerencias({ items }) {
         >
           <div className="flex items-start justify-between gap-3">
             <p className="font-semibold leading-snug text-neutral-900">{s.palabra}</p>
-            <button
-              type="button"
-              onClick={() => copiar(s.palabra)}
-              className="shrink-0 cursor-pointer rounded-lg bg-black px-2.5 py-1 text-xs font-semibold text-white hover:bg-neutral-800"
-            >
-              {copiada === s.palabra ? "Copiada" : "Copiar"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => copiar(s.palabra)}
+                className="shrink-0 cursor-pointer rounded-lg bg-black px-2.5 py-1 text-xs font-semibold text-white hover:bg-neutral-800"
+              >
+                {copiada === s.palabra ? "Copiada" : "Copiar"}
+              </button>
+              {onAgregar && (
+                <button
+                  type="button"
+                  onClick={() => onAgregar(s.palabra)}
+                  disabled={yaIncluyeTag?.(s.palabra) || normalizarTag(s.palabra) === savingTag}
+                  className={[
+                    "shrink-0 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold",
+                    yaIncluyeTag?.(s.palabra)
+                      ? "cursor-not-allowed bg-neutral-100 text-neutral-500"
+                      : "bg-[#fff200] text-neutral-900 hover:brightness-95",
+                  ].join(" ")}
+                  title={yaIncluyeTag?.(s.palabra) ? "Ya está agregada" : "Agregar a tus palabras clave"}
+                >
+                  {yaIncluyeTag?.(s.palabra) ? "Agregada" : "Agregar"}
+                </button>
+              )}
+            </div>
           </div>
           {s.por_que && <p className="mt-2 text-xs leading-relaxed text-neutral-600">{s.por_que}</p>}
           {s.donde_usarla && (
@@ -121,12 +175,21 @@ function EstadoCarga() {
   );
 }
 
-export default function PalabrasClaveModal({ restaurante, viewAsUserId = null, onCerrar }) {
+export default function PalabrasClaveModal({ restaurante, viewAsUserId = null, onCerrar, onTagsUpdated }) {
   const { token } = useAuth();
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [pestana, setPestana] = useState("propias");
+  const [smartTags, setSmartTags] = useState(() => normalizeTags(restaurante?.smart_tags || []));
+  const [savingTag, setSavingTag] = useState(null);
+  const [tagError, setTagError] = useState(null);
+
+  useEffect(() => {
+    setSmartTags(normalizeTags(restaurante?.smart_tags || []));
+    setSavingTag(null);
+    setTagError(null);
+  }, [restaurante?.id]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -166,6 +229,43 @@ export default function PalabrasClaveModal({ restaurante, viewAsUserId = null, o
 
   const nombre = datos?.nombre || restaurante?.nombre_restaurante || null;
 
+  const yaIncluyeTag = (texto) => {
+    const t = normalizarTag(texto);
+    if (!t) return false;
+    return smartTags.some((x) => normalizarTag(x) === t);
+  };
+
+  const agregarPalabra = async (texto) => {
+    const idRestaurante = restaurante?.id;
+    if (!idRestaurante) {
+      setTagError("No pudimos identificar el restaurante para guardar esta palabra clave.");
+      return;
+    }
+
+    const tag = normalizarTag(texto);
+    if (!tag) return;
+
+    if (yaIncluyeTag(tag)) return;
+
+    const prevTags = smartTags;
+    const nuevo = [...new Set([...prevTags, tag])];
+
+    // Optimistic UI
+    setSmartTags(nuevo);
+    setSavingTag(tag);
+    setTagError(null);
+
+    try {
+      await restauranteSmartTagsPut(token, idRestaurante, nuevo);
+      onTagsUpdated?.(idRestaurante, nuevo);
+    } catch (e) {
+      setSmartTags(prevTags);
+      setTagError(e?.message || "No pudimos guardar la palabra clave.");
+    } finally {
+      setSavingTag(null);
+    }
+  };
+
   const renderContenido = () => {
     if (isLoading) return <EstadoCarga />;
     if (error) {
@@ -200,7 +300,15 @@ export default function PalabrasClaveModal({ restaurante, viewAsUserId = null, o
       );
     }
 
-    if (pestana === "sugerencias") return <Sugerencias items={lista} />;
+    if (pestana === "sugerencias")
+      return (
+        <Sugerencias
+          items={lista}
+          onAgregar={agregarPalabra}
+          yaIncluyeTag={yaIncluyeTag}
+          savingTag={savingTag}
+        />
+      );
     if (pestana === "competencia") {
       return (
         <TablaBusquedas
@@ -210,6 +318,9 @@ export default function PalabrasClaveModal({ restaurante, viewAsUserId = null, o
             { key: "impressions", label: "Veces vista" },
             { key: "clicks", label: "Clics" },
           ]}
+          onAgregar={agregarPalabra}
+          yaIncluyeTag={yaIncluyeTag}
+          savingTag={savingTag}
         />
       );
     }
@@ -229,6 +340,9 @@ export default function PalabrasClaveModal({ restaurante, viewAsUserId = null, o
             ),
           },
         ]}
+        onAgregar={agregarPalabra}
+        yaIncluyeTag={yaIncluyeTag}
+        savingTag={savingTag}
       />
     );
   };
@@ -309,6 +423,11 @@ export default function PalabrasClaveModal({ restaurante, viewAsUserId = null, o
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
           {!isLoading && datos && !datos.fueraDePropiedad && (
             <p className="mb-4 max-w-3xl text-sm leading-relaxed text-neutral-600">{DESCRIPCIONES[pestana]}</p>
+          )}
+          {!isLoading && tagError && (
+            <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {tagError}
+            </p>
           )}
           {!isLoading && datos?.errorGsc && (
             <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
