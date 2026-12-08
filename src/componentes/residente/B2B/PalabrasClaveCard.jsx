@@ -1,5 +1,9 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import PalabrasClaveModal from "./PalabrasClaveModal";
+
+const CLASE_BOTON_GOOGLE =
+  "mt-2 w-full cursor-pointer rounded-xl bg-black px-3 py-2 text-sm font-semibold text-white shadow-[0_4px_10px_rgba(15,23,42,0.12)] hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
 
 const normalizeTags = (value) => {
   if (Array.isArray(value)) {
@@ -14,9 +18,18 @@ const normalizeTags = (value) => {
   }
 };
 
-export default function PalabrasClaveCard({ restaurante, restaurantes = [], isLoading = false }) {
+export default function PalabrasClaveCard({ restaurante, restaurantes = [], isLoading = false, viewAsUserId = null }) {
   const navigate = useNavigate();
   const sitios = restaurante ? [restaurante] : restaurantes;
+  // undefined = cerrado; null = micrositio sin restaurante; objeto = restaurante.
+  const [analisis, setAnalisis] = useState(undefined);
+  const cerrarAnalisis = useCallback(() => setAnalisis(undefined), []);
+
+  const botonGoogle = (sitio) => (
+    <button type="button" onClick={() => setAnalisis(sitio)} className={CLASE_BOTON_GOOGLE}>
+      Cómo te buscan en Google
+    </button>
+  );
 
   return (
     <section aria-label="Palabras clave de tu página web" className="rounded-2xl bg-white p-4 text-center">
@@ -31,6 +44,7 @@ export default function PalabrasClaveCard({ restaurante, restaurantes = [], isLo
           <button type="button" onClick={() => navigate("/formulario#seccion-smart-tags")} className="mt-4 w-full cursor-pointer rounded-xl bg-[#D2D3D6] px-3 py-2 text-sm font-semibold text-neutral-900 shadow-sm hover:bg-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
             Editar palabras clave
           </button>
+          {botonGoogle(null)}
         </>
       ) : sitios.map((sitio) => {
         const tags = normalizeTags(sitio.smart_tags);
@@ -45,9 +59,13 @@ export default function PalabrasClaveCard({ restaurante, restaurantes = [], isLo
             <button type="button" onClick={() => navigate(`/formulario/${sitio.slug}#seccion-smart-tags`)} className="mt-4 w-full cursor-pointer rounded-xl border border-black/5 bg-[#D2D3D6] px-3 py-2 text-sm font-semibold text-neutral-900 shadow-[0_4px_10px_rgba(15,23,42,0.12)] hover:bg-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
               Editar palabras clave
             </button>
+            {botonGoogle(sitio)}
           </div>
         );
       })}
+      {analisis !== undefined && (
+        <PalabrasClaveModal restaurante={analisis} viewAsUserId={viewAsUserId} onCerrar={cerrarAnalisis} />
+      )}
     </section>
   );
 }

@@ -1631,7 +1631,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               </div>
             </div>
           </CardShell>
-          <PalabrasClaveCard restaurante={restauranteActivo} restaurantes={restaurantes} isLoading={loadingRestaurante} />
+          <PalabrasClaveCard restaurante={restauranteActivo} restaurantes={restaurantes} isLoading={loadingRestaurante} viewAsUserId={viewAsUserId} />
           </div>
         </div>
         <CardShell className="h-full min-w-0 flex flex-col [container-type:inline-size]">
