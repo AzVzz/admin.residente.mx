@@ -78,6 +78,40 @@ jobs:
               mv "${CONF}.new" "$CONF"
             fi
 
+            # Preview de WhatsApp para 8 fuerzas (conferencia en video).
+            if ! grep -q 8_FUERZAS_OG "$CONF"; then
+              cp "$CONF" "${CONF}.bak-8-fuerzas-og"
+              awk '
+                BEGIN { done = 0 }
+                done == 0 && index($0, "location /admin/") {
+                  print "    # 8_FUERZAS_OG: vista previa WhatsApp de la conferencia en video"
+                  print "    location = /admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera {"
+                  print "        if ($b2c_share_bot = 1) { rewrite ^ /admin/8-fuerzas-og.html last; }"
+                  print "        try_files /admin/index.html =404;"
+                  print "    }"
+                  print "    location = /admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/ {"
+                  print "        if ($b2c_share_bot = 1) { rewrite ^ /admin/8-fuerzas-og.html last; }"
+                  print "        try_files /admin/index.html =404;"
+                  print "    }"
+                  print "    location = /admin/8-fuerzas {"
+                  print "        if ($b2c_share_bot = 1) { rewrite ^ /admin/8-fuerzas-og.html last; }"
+                  print "        return 302 /admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera;"
+                  print "    }"
+                  print "    location = /admin/8-fuerzas/ {"
+                  print "        if ($b2c_share_bot = 1) { rewrite ^ /admin/8-fuerzas-og.html last; }"
+                  print "        return 302 /admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera;"
+                  print "    }"
+                  done = 1
+                }
+                { print }
+                END { if (done == 0) exit 1 }
+              ' "$CONF" > "${CONF}.new"
+              docker run --rm --network host \
+                -v "${CONF}.new":/etc/nginx/conf.d/default.conf:ro \
+                residentemx/residente-admin-mx:latest nginx -t
+              mv "${CONF}.new" "$CONF"
+            fi
+
             docker stop residente-admin 2>/dev/null || true
             docker rm residente-admin 2>/dev/null || true
 
