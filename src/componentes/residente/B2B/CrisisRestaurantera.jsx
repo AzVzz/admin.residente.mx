@@ -33,6 +33,14 @@ function ordenDe(video) {
   return 25;
 }
 
+function formatearDuracion(segundos) {
+  const total = Math.round(Number(segundos));
+  if (!Number.isFinite(total) || total <= 0) return null;
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
 const CrisisRestaurantera = () => {
   const [videos, setVideos] = useState(null);
 
@@ -85,6 +93,7 @@ const CrisisRestaurantera = () => {
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
           {videos.map((v) => {
             const titulo = String(v.titulo || "").replace(/\s+/g, " ").trim();
+            const duracion = formatearDuracion(v.duracion_segundos);
             return (
             <a
               key={v.id}
@@ -113,6 +122,14 @@ const CrisisRestaurantera = () => {
                     </svg>
                   </span>
                 </span>
+                {duracion && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-3 font-roman text-[11px] leading-none text-black/75"
+                  >
+                    {duracion}
+                  </span>
+                )}
               </div>
             </a>
             );
