@@ -10,7 +10,7 @@ import Titulo from "./componentes/Titulo";
 import SlugInput from "./componentes/SlugInput";
 import EnlacesCompartirNota from "./componentes/EnlacesCompartirNota.jsx";
 import { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import {
   notaCrear,
   notaEditar,
@@ -78,6 +78,8 @@ const FormMainResidente = () => {
   const { usuario, token } = useAuth(); // usuario viene del contexto
   const { id } = useParams();
   const navigate = useNavigate();
+  // Dashboard provisional de Sur de Texas: misma forma, con etiqueta y tipo Viajes ya puestos.
+  const esSurDeTexas = useLocation().pathname.startsWith("/dashboard-sur-de-texas");
 
   // Determina el tipo de nota por el permiso del usuario
   // Generar tipoNotaUsuario dinámicamente basado en los permisos del usuario
@@ -101,7 +103,9 @@ const FormMainResidente = () => {
   }, [usuario, navigate]);
 
   const esClienteMedia = usuario?.rol?.toLowerCase() === "cliente_media";
-  const dashboardVolver = esClienteMedia ? "/dashboard-cliente" : "/dashboard";
+  const dashboardVolver = esSurDeTexas
+    ? "/dashboard-sur-de-texas/notas"
+    : esClienteMedia ? "/dashboard-cliente" : "/dashboard";
   const [tipoNotaClienteMedia, setTipoNotaClienteMedia] = useState("");
 
   useEffect(() => {
@@ -147,7 +151,7 @@ const FormMainResidente = () => {
       sticker: [],
       opcionPublicacion: "publicada",
       fechaProgramada: "",
-      tipoDeNotaSeleccionada: tipoNotaEfectivo || "",
+      tipoDeNotaSeleccionada: tipoNotaEfectivo || (esSurDeTexas ? "Viajes" : ""),
       categoriasSeleccionadas: {},
       imagen: null,
       imagen_recorte: null,
@@ -155,7 +159,7 @@ const FormMainResidente = () => {
       programarInstafoto: false,
       fechaProgramadaInstafoto: "",
       destacada: false,
-      tiposDeNotaSeleccionadas: tipoNotaEfectivo || "",
+      tiposDeNotaSeleccionadas: tipoNotaEfectivo || (esSurDeTexas ? "Viajes" : ""),
       zonas: [],
       slug: "",
       utm_campaign: "",
@@ -166,7 +170,7 @@ const FormMainResidente = () => {
       seo_keyword: "",
       meta_description: "",
       smart_tags: [],
-      etiquetas: [],
+      etiquetas: esSurDeTexas ? ["sur de texas"] : [],
       destacada_invitado: 0,
       restaurantes_ids: [],
       formato_nota: "",

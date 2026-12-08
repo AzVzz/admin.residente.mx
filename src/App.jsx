@@ -275,6 +275,8 @@ const ListaEventos = lazy(() => import("./componentes/eventos/ListaEventos"));
 const EventoColaboradorMain = lazy(() => import("./componentes/eventos-colaboradores/EventoColaboradorMain"));
 const ListaEventosColaboradores = lazy(() => import("./componentes/eventos-colaboradores/ListaEventosColaboradores"));
 const EventosDashboardLayout = lazy(() => import("./componentes/eventos-colaboradores/EventosDashboardLayout"));
+const SurDeTexasLayout = lazy(() => import("./componentes/sur-de-texas/SurDeTexasLayout"));
+const ListaNotasSurDeTexas = lazy(() => import("./componentes/sur-de-texas/ListaNotasSurDeTexas"));
 const RedirectEditarNotaEvento = () => {
   const { id } = useParams();
   return <Navigate to={`/dashboard-vivir-convivir/notas/editar/${id}`} replace />;
@@ -1217,6 +1219,14 @@ function App() {
                 <Route path="eventos/nueva" element={<EventoColaboradorMain />} />
                 <Route path="eventos/editar/:id" element={<EventoColaboradorMain />} />
               </Route>
+              {/* Dashboard provisional — notas de Sur de Texas (notas de Residente con etiqueta "sur de texas") */}
+              <Route path="/dashboard-sur-de-texas" element={<SurDeTexasLayout />}>
+                <Route index element={<Navigate to="notas" replace />} />
+                <Route path="notas" element={<ListaNotasSurDeTexas />} />
+                <Route path="notas/nueva" element={<FormMainResidente />} />
+                <Route path="notas/editar/:id" element={<FormMainResidente />} />
+              </Route>
+
               {/* Rutas anteriores (compatibilidad) */}
               <Route path="/dashboard-eventos-colab" element={<Navigate to="/dashboard-vivir-convivir/notas" replace />} />
               <Route path="/dashboard-eventos-colab/nuevo" element={<Navigate to="/dashboard-vivir-convivir/eventos/nueva" replace />} />

@@ -1520,7 +1520,43 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
       {/* A, B, C primero */}
       <div className="grid grid-cols-1 lg:grid-cols-[239px_repeat(3,minmax(0,1fr))] gap-4 mb-4 items-stretch [container-type:inline-size]">
         <div className="flex gap-4 items-stretch lg:contents">
-          <CardShell className="h-full flex flex-col w-fit !px-3">
+          <div className="flex h-full flex-col gap-4">
+          <CardShell className="w-fit !px-3 !py-3">
+            {/* Perfil del cliente, compacto, arriba de la tarjeta A */}
+            <div className="w-[215px]">
+              <div className="flex items-center gap-2">
+                <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-neutral-200 ring-2 ring-[#fff200]/40">
+              {restaurante?.url_logo || restaurante?.imagenes?.[0]?.src ? (
+                <img
+                  src={
+                    (restaurante.url_logo || restaurante.imagenes[0].src).startsWith(
+                      "http",
+                    )
+                      ? restaurante.url_logo || restaurante.imagenes[0].src
+                      : `${imgApi}${restaurante.url_logo || restaurante.imagenes[0].src}`
+                  }
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="h-full w-full flex items-center justify-center text-xl font-bold">
+                  {(nombreSaludo || "R").charAt(0).toUpperCase()}
+                </div>
+              )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-bold leading-tight">{b2bUser?.nombre_responsable || b2bUser?.nombre_responsable_restaurante || "Cliente B2B"}</p>
+                  <p className="truncate text-[11px] font-roman leading-tight text-neutral-500">{b2bUser?.correo || usuario?.nombre_usuario || "—"}</p>
+                </div>
+              </div>
+              <div className="mt-1.5 grid grid-cols-3 text-center leading-none">
+                <div><p className="text-[14px] font-bold tabular-nums">{restaurantes.length}</p><p className="text-[9px] uppercase text-neutral-500">Sitios</p></div>
+                <div><p className="text-[14px] font-bold tabular-nums">{scoreActivo}%</p><p className="text-[9px] uppercase text-neutral-500">Perfil</p></div>
+                <div><p className="text-[14px] font-bold tabular-nums">{cupones?.length || 0}</p><p className="text-[9px] uppercase text-neutral-500">Cupones</p></div>
+              </div>
+            </div>
+          </CardShell>
+          <CardShell className="flex flex-1 flex-col w-fit !px-3">
             {/* Título A con la R; botones con las tarjetas de Chris */}
             <div className="mb-[14px]">
               <p className="text-[22px] font-semibold text-center leading-none whitespace-nowrap text-neutral-900">Tu historia<br />correcta</p>
@@ -1581,6 +1617,7 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
               </p>
             ) : null}
           </CardShell>
+          </div>
           <div className="flex flex-1 min-w-0 flex-col gap-4 self-start">
           <CardShell className="flex flex-col min-w-0">
             <div className="flex items-start justify-between gap-2 mb-[10px]">
@@ -1862,51 +1899,6 @@ const B2BDashboard = ({ viewAsUserId = null } = {}) => {
             </div>
           )}
         </CardShell>
-          <CardShell className="flex min-w-0 flex-row items-center gap-5 text-left">
-            <div className="h-16 w-16 shrink-0 rounded-full bg-neutral-200 overflow-hidden ring-4 ring-[#fff200]/40">
-              {restaurante?.url_logo || restaurante?.imagenes?.[0]?.src ? (
-                <img
-                  src={
-                    (restaurante.url_logo || restaurante.imagenes[0].src).startsWith(
-                      "http",
-                    )
-                      ? restaurante.url_logo || restaurante.imagenes[0].src
-                      : `${imgApi}${restaurante.url_logo || restaurante.imagenes[0].src}`
-                  }
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="h-full w-full flex items-center justify-center text-xl font-bold">
-                  {(nombreSaludo || "R").charAt(0).toUpperCase()}
-                </div>
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-            <p className="font-bold text-[19px] leading-tight">
-              {b2bUser?.nombre_responsable ||
-                b2bUser?.nombre_responsable_restaurante ||
-                "Cliente B2B"}
-            </p>
-            <p className="text-[16px] font-roman text-neutral-500 mt-1 break-all">
-              {b2bUser?.correo || usuario?.nombre_usuario || "—"}
-            </p>
-            </div>
-            <div className="grid grid-cols-3 gap-6 text-center shrink-0">
-              <div>
-                <p className="text-[22px] font-bold tabular-nums">{restaurantes.length}</p>
-                <p className="text-[16px] uppercase text-neutral-500">Sitios</p>
-              </div>
-              <div>
-                <p className="text-[22px] font-bold tabular-nums">{scoreActivo}%</p>
-                <p className="text-[16px] uppercase text-neutral-500">Perfil</p>
-              </div>
-              <div>
-                <p className="text-[22px] font-bold tabular-nums">{cupones?.length || 0}</p>
-                <p className="text-[16px] uppercase text-neutral-500">Cupones</p>
-              </div>
-            </div>
-          </CardShell>
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 items-start gap-4">
