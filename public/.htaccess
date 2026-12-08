@@ -1,20 +1,20 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteBase /
+  RewriteBase /admin/
   # Excluir las rutas del backend/API
   RewriteRule ^api(/.*)?$ - [L]
   # No redirigir assets estáticos (evita servir HTML en vez de JS/CSS)
   RewriteRule \.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|map|json)$ - [L]
   RewriteRule ^index\.html$ - [L]
 
-  # WhatsApp / redes: HTML con og:image de la conferencia 8 fuerzas
-  # (Plesk/Apache sirve httpdocs; sin esto cae al index.html de Crisis Restaurantera)
-  RewriteRule ^8-fuerzas/?$ og/8-fuerzas.html [L]
-  RewriteRule ^dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/?$ og/8-fuerzas.html [L]
+  # Sin slash → con slash (evita el 301 roto a admin.residente.mx:5173)
+  RewriteRule ^8-fuerzas$ https://residente.mx/admin/8-fuerzas/ [R=301,L]
+  RewriteRule ^conferencia-video$ https://residente.mx/admin/conferencia-video/ [R=301,L]
+  RewriteRule ^dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera$ https://residente.mx/admin/dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/ [R=301,L]
 
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+  RewriteRule . /admin/index.html [L]
 </IfModule>
 
 # El service worker, sus scripts y el HTML de entrada NUNCA deben cachearse:

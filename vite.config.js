@@ -26,14 +26,18 @@ const CRISIS_OG_PAGES = [
       "Martes 27 de octubre, 8:30 p.m. Hotel Hilton Monterrey Valle. Solicita tu invitación.",
   },
   {
-    // También en 8-fuerzas/index.html: en Plesk/Apache try_files encuentra
-    // la carpeta sin necesitar location especial de nginx.
+    // Archivos físicos en varias rutas: Plesk no aplica bien los location de
+    // nginx, y WhatsApp cachea URLs viejas. Carpetas con index.html sí resuelven.
     file: "og/8-fuerzas.html",
-    also: ["8-fuerzas/index.html"],
-    url: "https://residente.mx/admin/8-fuerzas",
+    also: [
+      "8-fuerzas/index.html",
+      "conferencia-video/index.html",
+      "dashboardb2b/8-fuerzas-que-estan-cambiando-la-industria-restaurantera/index.html",
+    ],
+    url: "https://residente.mx/admin/conferencia-video/",
     title: "¿Por qué es cada vez más difícil ganar dinero con un restaurante?",
     image:
-      "https://residente.mx/admin/8-fuerzas-conferencia-video.jpg?v=20261208c",
+      "https://residente.mx/admin/8-fuerzas-conferencia-video.jpg?v=20261208d",
     alt: "Conferencia en video — 8 fuerzas que están transformando el negocio restaurantero",
     description:
       "8 fuerzas que están transformando el negocio restaurantero en Nuevo León y las estrategias para enfrentarlas.",
