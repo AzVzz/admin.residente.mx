@@ -230,7 +230,8 @@ const RestaurantesRow = ({ tematica, restaurantes, token, onChange }) => {
 
 // ── Form ────────────────────────────────────────────────────────────────────
 
-const FormTematica = ({ id, onGuardado, onCancelar }) => {
+const FormTematica = ({ id, medio, onGuardado, onCancelar }) => {
+  const esResidente = medio === "residente";
   const { token } = useAuth();
   const esEdicion = Boolean(id);
 
@@ -292,7 +293,7 @@ const FormTematica = ({ id, onGuardado, onCancelar }) => {
       if (esEdicion) {
         await tematicaEditar(id, payload, token);
       } else {
-        await tematicaCrear(payload, token);
+        await tematicaCrear({ ...payload, medio }, token);
       }
       onGuardado();
     } catch (err) {
@@ -442,14 +443,16 @@ const FormTematica = ({ id, onGuardado, onCancelar }) => {
                 className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               />
-              <p className="mt-1.5 text-xs text-gray-500">
-                Para paneles del home, usa nombre/slug:{" "}
-                <span className="font-mono">
-                  top-of-the-top, grandes-restaurantes, pal-diario,
-                  taquerias-iconicas, cafes, mundo-dulce
-                </span>
-                .
-              </p>
+              {esResidente && (
+                <p className="mt-1.5 text-xs text-gray-500">
+                  Para paneles del home, usa nombre/slug:{" "}
+                  <span className="font-mono">
+                    top-of-the-top, grandes-restaurantes, pal-diario,
+                    taquerias-iconicas, cafes, mundo-dulce
+                  </span>
+                  .
+                </p>
+              )}
             </div>
 
             {/* Descripción */}
@@ -497,7 +500,16 @@ const FormTematica = ({ id, onGuardado, onCancelar }) => {
 
 // ── Lista ────────────────────────────────────────────────────────────────────
 
-const TematicasDashboard = () => {
+/**
+ * Temáticas (ediciones) de una revista digital.
+ * medio "residente" = Revista Digital del main; "vivir-convivir" = la de Vivir y Convivir.
+ * notaEditarBase: ruta del editor de notas de ese medio (para el link "Editar").
+ */
+const TematicasDashboard = ({
+  medio = "residente",
+  notaEditarBase = "/dashboard/nota/editar",
+}) => {
+  const esResidente = medio === "residente";
   const { token } = useAuth();
   const [subVista, setSubVista] = useState("lista"); // "lista" | "nueva" | "editar"
   const [ahora, setAhora] = useState(Date.now);
@@ -507,6 +519,9 @@ const TematicasDashboard = () => {
   }, []);
   const [editandoId, setEditandoId] = useState(null);
   const [items, setItems] = useState([]);
+  // API viejo (sin columna medio): crear aquí guardaría la temática en Residente.
+  const [apiSinMedio, setApiSinMedio] = useState(false);
+  const bloquearCrear = !esResidente && apiSinMedio;
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [eliminando, setEliminando] = useState(null);
@@ -594,14 +609,18 @@ const TematicasDashboard = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await tematicasGet(token);
-      setItems(Array.isArray(data) ? data : []);
+      const data = await tematicasGet(token, medio);
+      // Filtro también aquí: si el API aún no conoce "medio", regresa todas y
+      // las de Residente no deben aparecer en otra revista.
+      const lista = Array.isArray(data) ? data : [];
+      setApiSinMedio(lista.some((t) => t.medio === undefined));
+      setItems(lista.filter((t) => (t.medio || "residente") === medio));
     } catch (err) {
       setError(err.message);
     } finally {
       setIsLoading(false);
     }
-  }, [token]);
+  }, [token, medio]);
 
   useEffect(() => {
     cargar();
@@ -661,6 +680,7 @@ const TematicasDashboard = () => {
     return (
       <FormTematica
         id={editandoId}
+        medio={medio}
         onGuardado={handleGuardado}
         onCancelar={handleCancelar}
       />
@@ -682,15 +702,24 @@ const TematicasDashboard = () => {
         <h2 className="text-2xl font-bold">Temáticas</h2>
         <button
           onClick={() => setSubVista("nueva")}
-          className="bg-[#FFF200] text-black font-bold px-5 py-2 rounded-lg hover:bg-yellow-300 transition-colors"
+          disabled={bloquearCrear}
+          className="bg-[#FFF200] text-black font-bold px-5 py-2 rounded-lg hover:bg-yellow-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           + Nueva Temática
         </button>
       </div>
 
+      {bloquearCrear && (
+        <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          El servidor todavía no separa las revistas. Podrás crear temáticas de
+          Vivir y Convivir cuando se publique la actualización del API.
+        </div>
+      )}
+
       {/* Paneles del home (FilaTiposComida): publicar 6 temáticas con estos
           slugs (o nombres equivalentes). El front hace match case-insensitive
           por slug/nombre. Curar color, nota destacada, restaurantes y orden. */}
+      {esResidente && (
       <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
         <p className="font-semibold mb-1">Paneles del home (tipos de comida)</p>
         <p className="text-amber-900/90 mb-2">
@@ -706,6 +735,7 @@ const TematicasDashboard = () => {
           <li>mundo-dulce</li>
         </ul>
       </div>
+      )}
 
       {items.length === 0 ? (
         <div className="text-center text-gray-500 py-16 border border-dashed rounded-lg">
@@ -957,7 +987,7 @@ const TematicasDashboard = () => {
                                     : "Borrador"}
                                 </span>
                                 <Link
-                                  to={`/dashboard/nota/editar/${nota.id}`}
+                                  to={`${notaEditarBase}/${nota.id}`}
                                   className="text-blue-600 hover:text-blue-800 font-medium text-sm shrink-0"
                                 >
                                   Editar
@@ -979,18 +1009,20 @@ const TematicasDashboard = () => {
                         </div>
                       )}
 
-                      <RestaurantesRow
-                        tematica={t}
-                        restaurantes={restaurantes}
-                        token={token}
-                        onChange={(ids) =>
-                          setItems((prev) =>
-                            prev.map((x) =>
-                              x.id === t.id ? { ...x, restaurantes_ids: ids } : x
+                      {esResidente && (
+                        <RestaurantesRow
+                          tematica={t}
+                          restaurantes={restaurantes}
+                          token={token}
+                          onChange={(ids) =>
+                            setItems((prev) =>
+                              prev.map((x) =>
+                                x.id === t.id ? { ...x, restaurantes_ids: ids } : x
+                              )
                             )
-                          )
-                        }
-                      />
+                          }
+                        />
+                      )}
                     </td>
                   </tr>
                 )}

@@ -1,7 +1,8 @@
 import { urlApi } from "./url.js";
 
-export const tematicasGet = async (token) => {
-  const res = await fetch(`${urlApi}api/tematicas`, {
+/** Admin: temáticas de una revista digital ("residente" o "vivir-convivir"). */
+export const tematicasGet = async (token, medio = "residente") => {
+  const res = await fetch(`${urlApi}api/tematicas?medio=${encodeURIComponent(medio)}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error(`Error HTTP: ${res.status}`);

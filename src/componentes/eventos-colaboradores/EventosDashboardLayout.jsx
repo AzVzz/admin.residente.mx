@@ -21,6 +21,29 @@ const EventosDashboardLayout = () => {
   const esColaborador = usuario?.rol?.toLowerCase() === "colaborador_eventos";
   const enFormulario = /\/(notas|eventos)\/(nueva|editar)/.test(pathname);
   const enEventos = pathname.startsWith(`${EVENTOS_DASHBOARD_BASE}/eventos`);
+  const enRevista = pathname.startsWith(`${EVENTOS_DASHBOARD_BASE}/revista-digital`);
+
+  // Revista digital solo para el equipo (el API de temáticas no acepta colaboradores).
+  const menu = (
+    <>
+      <NavLink to={`${EVENTOS_DASHBOARD_BASE}/notas`} className={itemClass}>
+        Notas
+      </NavLink>
+      {!esColaborador && (
+        <NavLink to={`${EVENTOS_DASHBOARD_BASE}/eventos`} className={itemClass}>
+          Eventos
+        </NavLink>
+      )}
+      <Link to="/proveedores-eventos" className={itemClass({ isActive: false })}>
+        Proveedores
+      </Link>
+      {!esColaborador && (
+        <NavLink to={`${EVENTOS_DASHBOARD_BASE}/revista-digital`} className={itemClass}>
+          Revista digital
+        </NavLink>
+      )}
+    </>
+  );
 
   return (
     <div className={`${enFormulario ? "max-w-[1400px]" : "max-w-[1080px]"} mx-auto`}>
@@ -53,11 +76,13 @@ const EventosDashboardLayout = () => {
                 : "Editor de nota"
               : enEventos
                 ? "Eventos"
-                : "Notas"}
+                : enRevista
+                  ? "Revista digital"
+                  : "Notas"}
           </p>
         </div>
         <div className="flex items-center justify-end">
-          {!enFormulario && (
+          {!enFormulario && !enRevista && (
             <Link
               to={
                 enEventos
@@ -76,36 +101,14 @@ const EventosDashboardLayout = () => {
         {/* Menú lateral */}
         {!enFormulario && (
         <aside className="hidden md:block w-48 shrink-0 sticky top-[76px] bg-white rounded-lg border border-gray-200 p-2">
-          <nav className="flex flex-col gap-1">
-            <NavLink to={`${EVENTOS_DASHBOARD_BASE}/notas`} className={itemClass}>
-              Notas
-            </NavLink>
-            {!esColaborador && (
-              <NavLink to={`${EVENTOS_DASHBOARD_BASE}/eventos`} className={itemClass}>
-                Eventos
-              </NavLink>
-            )}
-            <Link to="/proveedores-eventos" className={itemClass({ isActive: false })}>
-              Proveedores
-            </Link>
-          </nav>
+          <nav className="flex flex-col gap-1">{menu}</nav>
         </aside>
         )}
 
         <section className="flex-1 min-w-0">
           {/* Menú en móvil */}
-          <nav className={`md:hidden flex gap-2 mb-3 ${enFormulario ? "hidden" : ""}`}>
-            <NavLink to={`${EVENTOS_DASHBOARD_BASE}/notas`} className={itemClass}>
-              Notas
-            </NavLink>
-            {!esColaborador && (
-              <NavLink to={`${EVENTOS_DASHBOARD_BASE}/eventos`} className={itemClass}>
-                Eventos
-              </NavLink>
-            )}
-            <Link to="/proveedores-eventos" className={itemClass({ isActive: false })}>
-              Proveedores
-            </Link>
+          <nav className={`md:hidden flex flex-wrap gap-2 mb-3 ${enFormulario ? "hidden" : ""}`}>
+            {menu}
           </nav>
           <Outlet />
         </section>

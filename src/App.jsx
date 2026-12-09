@@ -275,6 +275,7 @@ const ListaEventos = lazy(() => import("./componentes/eventos/ListaEventos"));
 const EventoColaboradorMain = lazy(() => import("./componentes/eventos-colaboradores/EventoColaboradorMain"));
 const ListaEventosColaboradores = lazy(() => import("./componentes/eventos-colaboradores/ListaEventosColaboradores"));
 const EventosDashboardLayout = lazy(() => import("./componentes/eventos-colaboradores/EventosDashboardLayout"));
+const TematicasDashboard = lazy(() => import("./componentes/residente/componentes/compFormularioMain/TematicasDashboard"));
 const SurDeTexasLayout = lazy(() => import("./componentes/sur-de-texas/SurDeTexasLayout"));
 const ListaNotasSurDeTexas = lazy(() => import("./componentes/sur-de-texas/ListaNotasSurDeTexas"));
 const RedirectEditarNotaEvento = () => {
@@ -1218,6 +1219,15 @@ function App() {
                 <Route path="eventos" element={<ListaEventosColaboradores modo="eventos" />} />
                 <Route path="eventos/nueva" element={<EventoColaboradorMain />} />
                 <Route path="eventos/editar/:id" element={<EventoColaboradorMain />} />
+                <Route
+                  path="revista-digital"
+                  element={
+                    <TematicasDashboard
+                      medio="vivir-convivir"
+                      notaEditarBase="/dashboard-vivir-convivir/notas/editar"
+                    />
+                  }
+                />
               </Route>
               {/* Dashboard provisional — notas de Sur de Texas (notas de Residente con etiqueta "sur de texas") */}
               <Route path="/dashboard-sur-de-texas" element={<SurDeTexasLayout />}>
