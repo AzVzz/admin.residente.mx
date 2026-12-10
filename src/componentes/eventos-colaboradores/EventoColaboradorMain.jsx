@@ -71,6 +71,7 @@ const VALORES_INICIALES = {
   lugar_evento: "",
   link_boletos: "",
   tematica_id: "",
+  etiqueta_revista: "",
   revista_como_principal: false,
 };
 
@@ -167,6 +168,7 @@ const EventoColaboradorMain = () => {
           lugar_evento: n.lugar_evento || "",
           link_boletos: n.link_boletos || "",
           tematica_id: n.tematica_id != null ? String(n.tematica_id) : "",
+          etiqueta_revista: n.etiqueta_revista || "",
           revista_como_principal: false,
         });
         tematicaIdCargadaRef.current = n.tematica_id != null ? Number(n.tematica_id) : null;
@@ -312,6 +314,7 @@ const EventoColaboradorMain = () => {
     const usaRevista = !esColaborador && !esEvento;
     const tid = usaRevista && d.tematica_id ? parseInt(d.tematica_id, 10) : null;
     if (usaRevista) payload.tematica_id = tid;
+    if (usaRevista) payload.etiqueta_revista = d.etiqueta_revista?.trim() || null;
     if (imagenCambiada || !esEdicion) {
       payload.imagen_url = imagen?.imagen_url || null;
       payload.imagen_miniatura_url = imagen?.imagen_miniatura_url || null;
@@ -415,6 +418,17 @@ const EventoColaboradorMain = () => {
               {!esEvento && !esColaborador && (
                 <div className="pb-4">
                   <TematicaSelector medios={[MEDIO_REVISTA]} />
+                  <label className="mt-4 block text-sm font-roman font-bold text-gray-700">
+                    Etiqueta de revista
+                    <input
+                      type="text"
+                      maxLength={120}
+                      placeholder="Ej. Menú casero"
+                      {...register("etiqueta_revista")}
+                      className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base font-normal text-black"
+                    />
+                  </label>
+                  <p className="mt-1 text-xs text-gray-500">Nombre corto que sale en "Además" de la Revista digital.</p>
                 </div>
               )}
               {!esEvento && (
