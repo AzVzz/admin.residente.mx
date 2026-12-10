@@ -50,14 +50,18 @@ export const tematicaSetRestaurantes = async (id, restaurantes_ids, token) => {
   return res.json();
 };
 
-export const tematicaSetNotaDestacada = async (id, nota_id, token) => {
+/**
+ * fuente: de qué tabla viene la nota ("residente" = Comer y Beber,
+ * "vivir-convivir"). Omítelo si nota_id ya viene del dashboard de temáticas.
+ */
+export const tematicaSetNotaDestacada = async (id, nota_id, token, fuente) => {
   const res = await fetch(`${urlApi}api/tematicas/${id}/nota-destacada`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ nota_id }),
+    body: JSON.stringify(fuente ? { nota_id, fuente } : { nota_id }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

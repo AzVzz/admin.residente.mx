@@ -636,9 +636,13 @@ const FormMainResidente = () => {
           if (data.tematica_id != null) {
             try {
               const tematica = await tematicaGetById(data.tematica_id, token);
+              // En temáticas de Vivir y Convivir las notas de Comer y Beber
+              // se guardan como destacada con id negativo.
+              const destacada = tematica?.nota_destacada_id;
               if (
-                tematica?.nota_destacada_id != null &&
-                String(tematica.nota_destacada_id) === String(data.id)
+                destacada != null &&
+                Math.abs(Number(destacada)) === Number(data.id) &&
+                (Number(destacada) > 0 || tematica.medio === "vivir-convivir")
               ) {
                 eraPrincipalRevistaRef.current = true;
                 setValue("revista_como_principal", true);
@@ -837,7 +841,7 @@ const FormMainResidente = () => {
       const quierePrincipal = Boolean(data.revista_como_principal) && Boolean(tid);
       try {
         if (quierePrincipal && idNotaGuardada) {
-          await tematicaSetNotaDestacada(tid, idNotaGuardada, token);
+          await tematicaSetNotaDestacada(tid, idNotaGuardada, token, "residente");
           eraPrincipalRevistaRef.current = true;
           tematicaIdCargadaRef.current = tid;
         } else if (eraPrincipalRevistaRef.current) {
@@ -1000,7 +1004,7 @@ const FormMainResidente = () => {
                     <Autor />
                   </div>
                   <div className="pb-4">
-                    <TematicaSelector />
+                    <TematicaSelector medios={["residente", "vivir-convivir"]} />
                   </div>
                   <div className="pb-4">
                     <NombreRestaurante seccion="etiquetados" />

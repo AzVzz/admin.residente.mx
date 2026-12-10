@@ -935,7 +935,11 @@ const TematicasDashboard = ({
                                 )}
                                 {nota.imagen ? (
                                   <img
-                                    src={esResidente ? nota.imagen : urlImagenEvento(nota.imagen)}
+                                    src={
+                                      nota.fuente === "vivir-convivir"
+                                        ? urlImagenEvento(nota.imagen)
+                                        : nota.imagen
+                                    }
                                     alt={nota.titulo}
                                     className="w-20 h-14 object-cover rounded-md shrink-0"
                                     loading="lazy"
@@ -947,13 +951,18 @@ const TematicasDashboard = ({
                                 )}
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2">
+                                    {!esResidente && nota.fuente === "residente" && (
+                                      <span className="text-[10px] font-semibold uppercase tracking-wide bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded shrink-0">
+                                        Comer y Beber
+                                      </span>
+                                    )}
                                     {nota.nombre_restaurante && (
                                       <span className="text-xs font-semibold uppercase tracking-wide text-blue-600 truncate">
                                         {nota.nombre_restaurante}
                                       </span>
                                     )}
                                     <span className="text-xs text-gray-400 font-mono shrink-0">
-                                      #{nota.id}
+                                      #{nota.nota_id ?? nota.id}
                                     </span>
                                   </div>
                                   <h3 className="text-sm font-semibold text-gray-900 line-clamp-2">
@@ -988,7 +997,11 @@ const TematicasDashboard = ({
                                     : "Borrador"}
                                 </span>
                                 <Link
-                                  to={`${notaEditarBase}/${nota.id}`}
+                                  to={
+                                    !esResidente && nota.fuente === "residente"
+                                      ? `/dashboard/nota/editar/${nota.nota_id}`
+                                      : `${notaEditarBase}/${nota.nota_id ?? nota.id}`
+                                  }
                                   className="text-blue-600 hover:text-blue-800 font-medium text-sm shrink-0"
                                 >
                                   Editar

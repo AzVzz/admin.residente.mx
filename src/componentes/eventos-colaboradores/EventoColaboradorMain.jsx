@@ -329,7 +329,7 @@ const EventoColaboradorMain = () => {
       if (usaRevista && idGuardado) {
         try {
           if (d.revista_como_principal && tid) {
-            await tematicaSetNotaDestacada(tid, idGuardado, token);
+            await tematicaSetNotaDestacada(tid, idGuardado, token, MEDIO_REVISTA);
           } else if (eraPrincipalRevistaRef.current) {
             const tidLimpiar = tid || tematicaIdCargadaRef.current;
             if (tidLimpiar) await tematicaSetNotaDestacada(tidLimpiar, null, token);
@@ -414,7 +414,7 @@ const EventoColaboradorMain = () => {
               </div>
               {!esEvento && !esColaborador && (
                 <div className="pb-4">
-                  <TematicaSelector medio={MEDIO_REVISTA} />
+                  <TematicaSelector medios={[MEDIO_REVISTA]} />
                 </div>
               )}
               {!esEvento && (
