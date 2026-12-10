@@ -7,12 +7,19 @@ import {
 } from "../../../../../componentes/api/tematicasApi.js";
 
 /**
- * Selector de temática orientado a la Revista Digital del main.
+ * Selector de temática de una Revista Digital.
  * - Checkbox: poner la nota en la edición activa (tematica_id).
  * - Checkbox: marcarla como nota principal (grande) de esa edición.
  * - Select avanzado: elegir otra temática si hace falta.
+ * medio: "residente" (Revista Digital del main) o "vivir-convivir".
  */
-const TematicaSelector = () => {
+const NOMBRE_REVISTA = {
+  residente: "Revista Digital del main",
+  "vivir-convivir": "Revista Digital de Vivir y Convivir",
+};
+
+const TematicaSelector = ({ medio = "residente" }) => {
+  const nombreRevista = NOMBRE_REVISTA[medio] || NOMBRE_REVISTA.residente;
   const { control, watch, setValue } = useFormContext();
   const { token } = useAuth();
   const [tematicas, setTematicas] = useState([]);
@@ -30,11 +37,13 @@ const TematicaSelector = () => {
     (async () => {
       try {
         const [todas, activas] = await Promise.all([
-          tematicasGet(token).catch(() => []),
-          tematicasActivasGet().catch(() => []),
+          tematicasGet(token, medio).catch(() => []),
+          tematicasActivasGet(medio).catch(() => []),
         ]);
         if (cancelado) return;
-        const lista = Array.isArray(todas) ? todas : [];
+        const lista = (Array.isArray(todas) ? todas : []).filter(
+          (t) => (t.medio || "residente") === medio,
+        );
         const vigente = Array.isArray(activas) && activas.length ? activas[0] : null;
         setTematicas(lista);
         setActiva(vigente);
@@ -51,7 +60,7 @@ const TematicaSelector = () => {
       cancelado = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, medio]);
 
   const toggleRevistaMain = (checked) => {
     if (!activa) return;
@@ -65,7 +74,9 @@ const TematicaSelector = () => {
 
   return (
     <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
-      <p className="text-sm font-semibold text-gray-800">Revista Digital (main)</p>
+      <p className="text-sm font-semibold text-gray-800">
+        {medio === "residente" ? "Revista Digital (main)" : "Revista Digital"}
+      </p>
 
       {isLoading ? (
         <p className="text-xs text-gray-500">Cargando edición activa…</p>
@@ -84,7 +95,7 @@ const TematicaSelector = () => {
               onChange={(e) => toggleRevistaMain(e.target.checked)}
             />
             <span className="text-sm text-gray-700">
-              Mostrar en la <strong>Revista Digital del main</strong>
+              Mostrar en la <strong>{nombreRevista}</strong>
               <span className="block text-xs text-gray-500 mt-0.5">
                 Edición activa: {activa.nombre}
               </span>

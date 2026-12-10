@@ -24,6 +24,10 @@ import SlugInput from "../residente/componentes/compFormularioMain/componentes/S
 import StickersNotaSelector from "../residente/componentes/compFormularioMain/componentes/StickersNotaSelector";
 import BotonSubmitNota from "../residente/componentes/compFormularioMain/componentes/BotonSubmitNota";
 import RecorteImagen from "../residente/componentes/compFormularioMain/componentes/RecorteImagen";
+import TematicaSelector from "../residente/componentes/compFormularioMain/componentes/TematicaSelector";
+import { tematicaGetById, tematicaSetNotaDestacada } from "../api/tematicasApi";
+
+const MEDIO_REVISTA = "vivir-convivir";
 
 const LISTA = `${EVENTOS_DASHBOARD_BASE}/notas`;
 const FORMATOS_VALIDOS = FORMATOS.map(([v]) => v);
@@ -66,10 +70,14 @@ const VALORES_INICIALES = {
   fecha_fin_evento: "",
   lugar_evento: "",
   link_boletos: "",
+  tematica_id: "",
+  revista_como_principal: false,
 };
 
 const EventoColaboradorMain = () => {
-  const { token } = useAuth();
+  const { token, usuario } = useAuth();
+  // La Revista digital solo la maneja el equipo (no los colaboradores externos).
+  const esColaborador = usuario?.rol?.toLowerCase() === "colaborador_eventos";
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { id } = useParams();
@@ -106,6 +114,9 @@ const EventoColaboradorMain = () => {
   const [error, setError] = useState(null);
   const fileRef = useRef(null);
   const uploadRecorteRef = useRef(null);
+  // Revista digital: si esta nota era la principal (destacada) de su temática al cargar.
+  const eraPrincipalRevistaRef = useRef(false);
+  const tematicaIdCargadaRef = useRef(null);
 
   const formato = watch("formato");
   const esEvento = formato === "evento_destacado" || desdeEventos;
@@ -155,7 +166,21 @@ const EventoColaboradorMain = () => {
           fecha_fin_evento: n.fecha_fin_evento ? n.fecha_fin_evento.slice(0, 10) : "",
           lugar_evento: n.lugar_evento || "",
           link_boletos: n.link_boletos || "",
+          tematica_id: n.tematica_id != null ? String(n.tematica_id) : "",
+          revista_como_principal: false,
         });
+        tematicaIdCargadaRef.current = n.tematica_id != null ? Number(n.tematica_id) : null;
+        eraPrincipalRevistaRef.current = false;
+        if (n.tematica_id != null) {
+          tematicaGetById(n.tematica_id, token)
+            .then((t) => {
+              if (t?.nota_destacada_id != null && String(t.nota_destacada_id) === String(n.id)) {
+                eraPrincipalRevistaRef.current = true;
+                setValue("revista_como_principal", true);
+              }
+            })
+            .catch(() => {});
+        }
         if (n.imagen_url) {
           setImagen({ imagen_url: n.imagen_url, imagen_miniatura_url: n.imagen_miniatura_url });
           setPreviewRota(false);
@@ -163,7 +188,7 @@ const EventoColaboradorMain = () => {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [id, esEdicion, token, reset]);
+  }, [id, esEdicion, token, reset, setValue]);
 
   // ---- Imagen: elegir archivo → arrastrar/zoom (RecorteImagen) → subir el recorte a AVIF ----
   const elegirArchivoImagen = (file) => {
@@ -284,6 +309,9 @@ const EventoColaboradorMain = () => {
       link_boletos: esEvento ? d.link_boletos?.trim() || null : null,
       activo_manual: true,
     };
+    const usaRevista = !esColaborador && !esEvento;
+    const tid = usaRevista && d.tematica_id ? parseInt(d.tematica_id, 10) : null;
+    if (usaRevista) payload.tematica_id = tid;
     if (imagenCambiada || !esEdicion) {
       payload.imagen_url = imagen?.imagen_url || null;
       payload.imagen_miniatura_url = imagen?.imagen_miniatura_url || null;
@@ -291,8 +319,25 @@ const EventoColaboradorMain = () => {
 
     setIsPosting(true);
     try {
-      if (esEdicion) await eventoColaboradorEditar(id, payload, token);
-      else await eventoColaboradorCrear(payload, token);
+      const guardada = esEdicion
+        ? await eventoColaboradorEditar(id, payload, token)
+        : await eventoColaboradorCrear(payload, token);
+      const idGuardado = esEdicion ? Number(id) : guardada?.id;
+
+      // Revista digital: solo tocar la nota principal si la pidieron, o si esta
+      // nota era la principal y la desmarcaron / la sacaron de la temática.
+      if (usaRevista && idGuardado) {
+        try {
+          if (d.revista_como_principal && tid) {
+            await tematicaSetNotaDestacada(tid, idGuardado, token);
+          } else if (eraPrincipalRevistaRef.current) {
+            const tidLimpiar = tid || tematicaIdCargadaRef.current;
+            if (tidLimpiar) await tematicaSetNotaDestacada(tidLimpiar, null, token);
+          }
+        } catch (err) {
+          console.warn("No se pudo actualizar la nota principal de la revista:", err);
+        }
+      }
       navigate(payload.formato === "evento_destacado" ? `${EVENTOS_DASHBOARD_BASE}/eventos` : LISTA);
     } catch (err) {
       setError(err.message || "Error al guardar");
@@ -367,6 +412,11 @@ const EventoColaboradorMain = () => {
               <div className="pb-4">
                 <Autor />
               </div>
+              {!esEvento && !esColaborador && (
+                <div className="pb-4">
+                  <TematicaSelector medio={MEDIO_REVISTA} />
+                </div>
+              )}
               {!esEvento && (
                 <div className="pb-4">
                   <Controller

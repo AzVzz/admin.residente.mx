@@ -10,8 +10,8 @@ export const tematicasGet = async (token, medio = "residente") => {
 };
 
 /** Público: ediciones vigentes de Revista Digital (main). */
-export const tematicasActivasGet = async () => {
-  const res = await fetch(`${urlApi}api/tematicas/activas`, {
+export const tematicasActivasGet = async (medio = "residente") => {
+  const res = await fetch(`${urlApi}api/tematicas/activas?medio=${encodeURIComponent(medio)}`, {
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`Error HTTP: ${res.status}`);

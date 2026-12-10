@@ -16,6 +16,7 @@ import {
 import { fechaTematicaParaInput, formatoFechaTematica, estadoTematica } from "../../../../utils/tematicasFechas.js";
 import { restaurantesBasicosGet } from "../../../../componentes/api/restaurantesBasicosGet.js";
 import { imgApi } from "../../../../componentes/api/url.js";
+import { urlImagenEvento } from "../../../../componentes/api/eventosColaboradoresApi.js";
 
 const ESTATUS_COLOR = {
   publicada: "bg-green-100 text-green-800",
@@ -934,7 +935,7 @@ const TematicasDashboard = ({
                                 )}
                                 {nota.imagen ? (
                                   <img
-                                    src={nota.imagen}
+                                    src={esResidente ? nota.imagen : urlImagenEvento(nota.imagen)}
                                     alt={nota.titulo}
                                     className="w-20 h-14 object-cover rounded-md shrink-0"
                                     loading="lazy"
