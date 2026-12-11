@@ -242,6 +242,8 @@ const dibujarPost = (
   }
 
   imagen.y = Math.max(600, Math.ceil(tituloTop + altoTexto + 40));
+  // La foto siempre termina a la misma altura (con aire abajo), sin importar cuántas líneas tenga el título.
+  imagen.alto = 1308 - imagen.y;
 
   ctx.font = `700 ${tamano}px "${FUENTE_BOLD}"`;
   ctx.fillStyle = colores.texto;
