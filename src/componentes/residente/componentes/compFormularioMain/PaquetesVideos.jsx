@@ -16,6 +16,8 @@ import {
   dinero,
   useClavePrecios,
 } from "./PreciosVentanas";
+import TextoVentaPaquete from "./TextoVentaPaquete";
+import PreviewPaquete from "./PreviewPaquete";
 
 const FORM_VACIO = {
   titulo: "",
@@ -24,6 +26,9 @@ const FORM_VACIO = {
   clavePrecio: "",
   activo: true,
   videoIds: [],
+  gancho: "",
+  descripcionVenta: "",
+  previewVideoId: null,
 };
 
 const tituloVideo = (v) => v.titulo?.trim() || "Video sin título";
@@ -115,6 +120,12 @@ const PaquetesVideos = ({ videos, tandaIds = [], onCambio }) => {
     [videos, busqueda],
   );
 
+  // Videos inside any package are private, so they cannot be a preview.
+  const idsEnPaquetes = useMemo(
+    () => new Set(paquetes.flatMap((p) => p.videos.map((v) => Number(v.id)))),
+    [paquetes],
+  );
+
   // Un video solo puede estar en los paquetes que se elijan; mostramos en cuáles ya está.
   const paquetesPorVideo = useMemo(() => {
     const mapa = new Map();
@@ -140,6 +151,9 @@ const PaquetesVideos = ({ videos, tandaIds = [], onCambio }) => {
       precio: String(p.precio),
       activo: p.activo,
       videoIds: p.videos.map((v) => v.id),
+      gancho: p.gancho || "",
+      descripcionVenta: (p.puntos_venta || []).join(" "),
+      previewVideoId: p.preview_video_id || null,
     });
   };
 
@@ -159,6 +173,9 @@ const PaquetesVideos = ({ videos, tandaIds = [], onCambio }) => {
     if (!(Number(form.precio) >= 10)) return setError("El precio debe ser de al menos $10 MXN.");
     if (!form.id && !form.clavePrecio) return setError("Escribe la contraseña de precios.");
     if (form.videoIds.length === 0) return setError("Elige al menos un video.");
+    if (form.previewVideoId && form.videoIds.map(Number).includes(form.previewVideoId)) {
+      return setError("El video preview no puede ir dentro del paquete: ahí se vuelve privado.");
+    }
 
     const datos = {
       titulo: form.titulo.trim(),
@@ -166,6 +183,9 @@ const PaquetesVideos = ({ videos, tandaIds = [], onCambio }) => {
       precio: Number(form.precio),
       activo: form.activo,
       videoIds: form.videoIds,
+      gancho: form.gancho.trim(),
+      puntos_venta: form.descripcionVenta.trim() ? [form.descripcionVenta.trim()] : [],
+      preview_video_id: form.previewVideoId || null,
       // Al editar el precio no cambia aquí (se cambia con «Cambiar precio»).
       ...(form.id ? {} : { clavePrecio: form.clavePrecio }),
     };
@@ -299,6 +319,11 @@ const PaquetesVideos = ({ videos, tandaIds = [], onCambio }) => {
                 <p className="text-xs text-gray-500">
                   {p.ventas} {p.ventas === 1 ? "venta" : "ventas"} · {dinero(p.ingresos)}
                 </p>
+                {!p.gancho && (
+                  <p className="mt-1 text-xs font-medium text-amber-700">
+                    Sin texto de venta: edítalo para que la tarjeta de /b2b convenza.
+                  </p>
+                )}
                 {!p.stripe_listo && (
                   <p className="mt-1 text-xs font-medium text-amber-700">
                     Sin precio en Stripe: guarda de nuevo para reintentar.
@@ -406,6 +431,15 @@ const PaquetesVideos = ({ videos, tandaIds = [], onCambio }) => {
               />
               En venta
             </label>
+
+            <TextoVentaPaquete form={form} setForm={setForm} />
+            <PreviewPaquete
+              form={form}
+              setForm={setForm}
+              videos={videos}
+              idsEnPaquetes={idsEnPaquetes}
+              onCambio={onCambio}
+            />
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
               <h4 className="font-medium text-gray-900">
