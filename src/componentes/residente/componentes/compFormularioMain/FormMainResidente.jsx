@@ -999,6 +999,9 @@ const FormMainResidente = () => {
                         </select>
                       );
                     })()}
+                    <p className="mt-2 text-xs text-gray-600">
+                      Noticia sale en la columna Noticias de la sección. Reflexión sale en Ideas. Recomendación sale en Los mejores.
+                    </p>
                   </div>
                   <div className="pb-4">
                     <Autor />
