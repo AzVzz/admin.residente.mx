@@ -27,31 +27,33 @@ export default function SearchNotasLocal({ searchTerm, setSearchTerm }) {
             onChange={handleSearchChange}
             variant="outlined"
             size="small"
+            fullWidth
             sx={{
-                minWidth: 300,
+                maxWidth: 360,
                 '& .MuiOutlinedInput-root': {
-                    borderRadius: '0.75rem', // rounded-xl
+                    borderRadius: '0.75rem',
                     backgroundColor: '#fff',
+                    minHeight: 40,
                     '& fieldset': {
-                        borderColor: '#bdbdbd',
+                        borderColor: 'rgba(0,0,0,0.12)',
                     },
                     '&:hover fieldset': {
-                        borderColor: '#1976d2',
+                        borderColor: 'rgba(25,118,210,0.55)',
                     },
                     '&.Mui-focused fieldset': {
                         borderColor: '#1976d2',
-                        borderWidth: 2,
+                        borderWidth: 1.5,
                     },
                 },
                 '& .MuiInputBase-input': {
-                    fontSize: '0.875rem', // text-sm
-                    padding: '0.5rem 0.75rem', // py-2 px-3
+                    fontSize: '0.875rem',
+                    padding: '0.5rem 0.5rem',
                 },
             }}
             InputProps={{
                 startAdornment: (
                     <InputAdornment position="start">
-                        <SearchIcon sx={{ color: '#666', fontSize: '1.25rem' }} />
+                        <SearchIcon sx={{ color: '#757575', fontSize: '1.25rem' }} />
                     </InputAdornment>
                 ),
                 endAdornment: localSearchTerm && (
@@ -59,9 +61,9 @@ export default function SearchNotasLocal({ searchTerm, setSearchTerm }) {
                         <IconButton
                             onClick={handleClearSearch}
                             size="small"
-                            sx={{ 
-                                color: '#666',
-                                '&:hover': { color: '#1976d2' }
+                            sx={{
+                                color: '#757575',
+                                '&:hover': { color: '#1976d2' },
                             }}
                         >
                             <ClearIcon fontSize="small" />

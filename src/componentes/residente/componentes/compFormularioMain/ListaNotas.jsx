@@ -10,7 +10,7 @@ import {
 import { notasTodasGet } from "../../../api/notasCompletasGet";
 import { notaDelete } from "../../../api/notaDelete";
 import { restaurantesBasicosGet } from "../../../api/restaurantesBasicosGet";
-import { FaUser, FaStore, FaStar, FaMagnifyingGlass, FaCalendarDays, FaChartLine } from "react-icons/fa6";
+import { FaUser, FaStore, FaStar, FaMagnifyingGlass, FaCalendarDays, FaChartLine, FaEllipsis } from "react-icons/fa6";
 import ResponsiveImg from "../../../ResponsiveImg";
 import SinNotas from "./componentesListaNotas/SinNotas";
 import ErrorNotas from "./componentesListaNotas/ErrorNotas";
@@ -40,6 +40,7 @@ import FiltroAutor from "./FiltroAutor";
 import FiltroFechas from "./FiltroFechas";
 import FiltroVistas from "./FiltroVistas";
 import SearchNotasLocal from "./SearchNotasLocal";
+import SelectorMarcasNotas, { MARCAS_NOTAS_IDS } from "./SelectorMarcasNotas";
 
 const PreguntasSemanales = lazy(() => import("./componentesPrincipales/PreguntasSemanales.jsx"));
 const BannersDashboard = lazy(() => import("../banners/BannersDashboard.jsx"));
@@ -71,6 +72,26 @@ const ListaMediainc = lazy(() => import("../../../mediainc/ListaMediainc.jsx"));
 const TematicasDashboard = lazy(() => import("./TematicasDashboard.jsx"));
 const CentroNoticiasDashboard = lazy(() => import("./CentroNoticiasDashboard.jsx"));
 const CentroEntrevistasDashboard = lazy(() => import("./CentroEntrevistasDashboard.jsx"));
+const ListaEventosColaboradores = lazy(() =>
+  import("../../../eventos-colaboradores/ListaEventosColaboradores.jsx"),
+);
+const GestionCodigos = lazy(() => import("../../Admin/GestionCodigos.jsx"));
+const ReportesCorreosMicrositios = lazy(() =>
+  import("../../Newsletter/ReportesCorreosMicrositios.jsx"),
+);
+const ListaProveedoresEventos = lazy(() =>
+  import("../../../formulario-proveedores-eventos/ListaProveedoresEventos.jsx"),
+);
+const FormularioMain = lazy(() =>
+  import("../../../formulario100estrellas/FormularioMain.jsx"),
+);
+
+const ETIQUETA_SUR_DE_TEXAS = "sur de texas";
+const NUEVA_NOTA_POR_MARCA = {
+  comer: "/dashboard/nota/nueva",
+  texas: "/dashboard-sur-de-texas/notas/nueva",
+  vivir: "/dashboard-vivir-convivir/notas/nueva",
+};
 
 import useDebounce from "../../../../hooks/useDebounce";
 
@@ -103,6 +124,23 @@ const esDestacada = (nota) => {
 };
 
 const VISTAS_SUPERADMIN = ["usuarios", "todob2b", "usuarios_b2b", "citas_b2b", "metricas_b2b", "banners_clientes", "trebol21", "chatbot"];
+const CLAVES_MICROSITIOS = ["proveedores_eventos", "mis_restaurantes", "restaurante_link"];
+const CLAVES_AGENDA = ["eventos_vc"];
+const CLAVES_DESCUENTOS = ["cupones"];
+const CLAVES_REVISTA = ["tematicas", "revista_vc"];
+const CLAVES_OTROS = [
+  "centro",
+  "entrevistas",
+  "banners",
+  "subidor",
+  "videos",
+  "uanl",
+  "eventos",
+  "ednl",
+  "buscador",
+  "descargas_b2c",
+  "mediainc",
+];
 
 const ListaNotas = () => {
   const { token, usuario, saveToken, saveUsuario } = useAuth();
@@ -114,12 +152,17 @@ const ListaNotas = () => {
   const [error, setError] = useState(null);
   const [eliminando, setEliminando] = useState(null);
   const [carouselIndex, setCarouselIndex] = useState(0);
-  // Leer vistaActiva de la URL o usar "notas" por defecto (o "mis_restaurantes" para vendedores/b2b)
+  // Al entrar al dashboard se abre General, vacío. La sección elegida se recuerda solo en esta pestaña.
   const getDefaultView = () => {
-    const vistaParam = searchParams.get("vista");
-    if (vistaParam) return vistaParam;
     if (usuario?.rol === "vendedor" || usuario?.rol === "b2b") return "mis_restaurantes";
-    return "notas";
+    if (usuario?.rol === "colaborador") return "notas";
+    try {
+      const guardada = sessionStorage.getItem("residente_dashboard_vista");
+      if (guardada) return guardada;
+    } catch {
+      /* sessionStorage no disponible */
+    }
+    return "general";
   };
 
   const [vistaActiva, setVistaActivaInternal] = useState(getDefaultView());
@@ -134,8 +177,15 @@ const ListaNotas = () => {
   // Función para cambiar vistaActiva y actualizar URL
   const setVistaActiva = (vista) => {
     setVistaActivaInternal(vista);
+    try {
+      if (!vista || vista === "general") sessionStorage.removeItem("residente_dashboard_vista");
+      else sessionStorage.setItem("residente_dashboard_vista", vista);
+    } catch {
+      /* sessionStorage no disponible */
+    }
     const newParams = new URLSearchParams(searchParams);
-    newParams.set("vista", vista);
+    if (!vista || vista === "general") newParams.delete("vista");
+    else newParams.set("vista", vista);
     setSearchParams(newParams);
   };
   const [estado, setEstado] = useState("");
@@ -206,6 +256,29 @@ const ListaNotas = () => {
   const [totalNotas, setTotalNotas] = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(0);
   const notasPorPagina = 15;
+
+  const marcaInicial = () => {
+    const m = searchParams.get("marca");
+    return MARCAS_NOTAS_IDS.includes(m) ? m : "comer";
+  };
+  const [marcaNotas, setMarcaNotasInternal] = useState(marcaInicial);
+
+  const setMarcaNotas = useCallback(
+    (marca) => {
+      if (!MARCAS_NOTAS_IDS.includes(marca)) return;
+      setMarcaNotasInternal(marca);
+      const newParams = new URLSearchParams(searchParams);
+      if (marca === "comer") {
+        newParams.delete("marca");
+      } else {
+        newParams.set("marca", marca);
+      }
+      newParams.delete("pageNotas");
+      setSearchParams(newParams, { replace: true });
+      setPaginaActualInternal(1);
+    },
+    [searchParams, setSearchParams],
+  );
 
   // Función para cambiar página y actualizar URL
   const setPaginaActual = useCallback((pagina) => {
@@ -343,10 +416,25 @@ const ListaNotas = () => {
     if (fechaRange.hasta) filtros.fecha_hasta = fechaRange.hasta;
     if (vistas) filtros.vistas = vistas;
     if (ordenVistas) filtros.orden = ordenVistas;
+    if (marcaNotas === "texas") {
+      filtros.etiqueta = ETIQUETA_SUR_DE_TEXAS;
+    } else if (marcaNotas === "comer") {
+      filtros.excluir_etiqueta = ETIQUETA_SUR_DE_TEXAS;
+    }
     return filtros;
-  }, [estado, autor, tipoCliente, formatoNota, debouncedSearchTerm, fechaRange, vistas, ordenVistas]);
+  }, [estado, autor, tipoCliente, formatoNota, debouncedSearchTerm, fechaRange, vistas, ordenVistas, marcaNotas]);
 
   const fetchTodasLasNotas = async (usarCache = true) => {
+    // Vivir y Convivir usa otra API / componente; no cargar notas de Residente.
+    if (marcaNotas === "vivir") {
+      setNotas([]);
+      setTotalNotas(0);
+      setTotalPaginas(0);
+      setCargando(false);
+      setError(null);
+      return;
+    }
+
     setCargando(true);
     setError(null);
     try {
@@ -526,13 +614,14 @@ const ListaNotas = () => {
   const inicioIndice = (paginaActual - 1) * notasPorPagina;
   const finIndice = Math.min(inicioIndice + notasPorPagina, totalNotasFiltradas);
 
-  // Recargar notas cuando cambien los filtros, búsqueda o página
+  // Recargar notas cuando cambien los filtros, búsqueda, marca o página
   useEffect(() => {
     if (!token) return;
+    if (vistaActiva !== "notas") return;
     // Solo cargar notas, sin prefetch automático para mejorar rendimiento inicial
     fetchTodasLasNotas();
     // eslint-disable-next-line
-  }, [paginaActual, estado, tipoCliente, formatoNota, autor, debouncedSearchTerm, fechaRange, vistas, ordenVistas]);
+  }, [paginaActual, estado, tipoCliente, formatoNota, autor, debouncedSearchTerm, fechaRange, vistas, ordenVistas, marcaNotas, vistaActiva]);
 
   // Wrappers para setters que resetean la página y el caché al cambiar filtros
   const handleSetEstado = useCallback((val) => {
@@ -637,6 +726,33 @@ const ListaNotas = () => {
       return;
     }
 
+    if (
+      CLAVES_MICROSITIOS.includes(vistaActiva) &&
+      (rolLc === "residente" || (rolLc === "vendedor" && vistaActiva === "mis_restaurantes"))
+    ) {
+      return;
+    }
+
+    if (CLAVES_AGENDA.includes(vistaActiva) && rolLc === "residente") {
+      return;
+    }
+
+    if (
+      CLAVES_DESCUENTOS.includes(vistaActiva) &&
+      rolLc !== "invitado" &&
+      rolLc !== "colaborador"
+    ) {
+      return;
+    }
+
+    if (vistaActiva === "general" && rolLc !== "vendedor" && rolLc !== "b2b") {
+      return;
+    }
+
+    if (CLAVES_REVISTA.includes(vistaActiva) && rolLc === "residente") {
+      return;
+    }
+
     // Para otros usuarios no admin
     if (!esAdmin && vistaActiva !== "notas" && vistaActiva !== "recetas") {
       // Si el cliente intenta acceder a una vista restringida, redirigir a "notas"
@@ -702,7 +818,7 @@ const ListaNotas = () => {
     },
     {
       key: "correos",
-      label: "Correos",
+      label: "Nueva campaña",
       icon: <MdEmail className="mr-2" />,
     },
     {
@@ -754,9 +870,19 @@ const ListaNotas = () => {
       icon: <FaCalendarDays className="mr-2" />,
     },
     {
+      key: "eventos_vc",
+      label: "Eventos VC",
+      icon: <FaCalendarDays className="mr-2" />,
+    },
+    {
       key: "proveedores_eventos",
-      label: "Proveedores eventos",
+      label: "Proveedores VC",
       icon: <FaStore className="mr-2" />,
+    },
+    {
+      key: "revista_vc",
+      label: "Revista digital VC",
+      icon: <MdCampaign className="mr-2" />,
     },
     { key: "recetas", label: "Recetas", icon: <FaUtensils className="mr-2" /> },
     {
@@ -769,7 +895,7 @@ const ListaNotas = () => {
       label: "Mis Restaurantes",
       icon: <FaStore className="mr-2" />,
     },
-    { key: "ednl", label: "Micrositios", icon: <FaStar className="mr-2" /> },
+    { key: "ednl", label: "EDNL", icon: <FaStar className="mr-2" /> },
     {
       key: "codigos_admin",
       label: "Códigos",
@@ -867,6 +993,8 @@ const ListaNotas = () => {
         (option.key === "eventos" &&
           !esInvitado &&
           usuario?.rol !== "colaborador") ||
+        (option.key === "eventos_vc" && esResidente) ||
+        (option.key === "revista_vc" && esResidente) ||
         (option.key === "proveedores_eventos" &&
           (esResidente || usuario?.rol === "colaborador_eventos")) ||
         (esResidente && option.key === "restaurante_link") ||
@@ -887,7 +1015,215 @@ const ListaNotas = () => {
     VISTAS_SUPERADMIN.includes(option.key) ? esSuperAdmin : true
   );
 
-  if (cargando) {
+  const CLAVES_METRICAS = [
+    "metricas_b2b",
+    "banners_clientes",
+    "codigos_admin",
+    "usuarios_b2b",
+    "usuarios",
+    "comunidad",
+    "citas_b2b",
+    "todob2b",
+    "vetados",
+  ];
+  const CLAVES_CORREOS = ["reportes_correos"];
+  const CLAVES_NEWSLETTER = ["newsletter", "correos"];
+  const opcionesMetricas = CLAVES_METRICAS
+    .map((key) => menuOptions.find((option) => option.key === key))
+    .filter(Boolean);
+  const muestraGeneral =
+    usuario?.rol !== "colaborador" &&
+    usuario?.rol !== "vendedor" &&
+    usuario?.rol !== "b2b";
+  const menuVisible = [];
+  for (const option of menuOptions) {
+    if (
+      option.key === "notas" ||
+      option.key === "correos" ||
+      CLAVES_METRICAS.includes(option.key) ||
+      CLAVES_MICROSITIOS.includes(option.key) ||
+      CLAVES_AGENDA.includes(option.key) ||
+      CLAVES_DESCUENTOS.includes(option.key) ||
+      option.key === "reportes_correos" ||
+      option.key === "preguntas" ||
+      option.key === "newsletter" ||
+      option.key === "recetas" ||
+      option.key === "chatbot" ||
+      option.key === "infografias" ||
+      CLAVES_REVISTA.includes(option.key) ||
+      (muestraGeneral && CLAVES_OTROS.includes(option.key))
+    ) continue;
+    menuVisible.push(option);
+  }
+
+  const seccionesInicio = [
+    {
+      key: "general",
+      label: "General",
+      visible: true,
+      activa: vistaActiva === "general",
+      onClick: () => setVistaActiva("general"),
+    },
+    {
+      key: "notas",
+      label: "Notas",
+      descripcion: "Vivir y Convivir, Sur de Texas y Comer y Beber",
+      icon: <IoNewspaper className="text-lg" />,
+      visible: true,
+      activa: vistaActiva === "notas",
+      onClick: () => setVistaActiva("notas"),
+    },
+    {
+      key: "metricas",
+      label: "Métricas",
+      descripcion: "B2B, banners, códigos, usuarios y comunidad",
+      icon: <FaChartLine className="text-lg" />,
+      visible: opcionesMetricas.length > 0,
+      activa: CLAVES_METRICAS.includes(vistaActiva),
+      onClick: () => abrirOpcionMenu(opcionesMetricas[0]),
+    },
+    {
+      key: "correos",
+      label: "Correos",
+      descripcion: "Reportes de correo",
+      icon: <MdEmail className="text-xl" />,
+      visible: menuOptions.some((option) => option.key === "reportes_correos"),
+      activa: CLAVES_CORREOS.includes(vistaActiva),
+      onClick: () => setVistaActiva("reportes_correos"),
+    },
+    {
+      key: "newsletter",
+      label: "Newsletter",
+      descripcion: "Banner y nueva campaña",
+      icon: <MdCampaign className="text-xl" />,
+      visible: CLAVES_NEWSLETTER.some((key) => menuOptions.some((option) => option.key === key)),
+      activa: CLAVES_NEWSLETTER.includes(vistaActiva),
+      onClick: () => {
+        const primera = CLAVES_NEWSLETTER
+          .map((key) => menuOptions.find((option) => option.key === key))
+          .find(Boolean);
+        if (primera) setVistaActiva(primera.key);
+      },
+    },
+    {
+      key: "tematicas",
+      label: "Revista Digital",
+      descripcion: "Revista Digital y Vivir y Convivir",
+      icon: <FaBookOpen className="text-lg" />,
+      visible: CLAVES_REVISTA.some((key) => menuOptions.some((option) => option.key === key)),
+      activa: CLAVES_REVISTA.includes(vistaActiva),
+      onClick: () => {
+        const primera = CLAVES_REVISTA
+          .map((key) => menuOptions.find((option) => option.key === key))
+          .find(Boolean);
+        if (primera) setVistaActiva(primera.key);
+      },
+    },
+    {
+      key: "micrositios",
+      label: "Micrositios",
+      descripcion: "Proveedores VC, restaurantes y micrositios",
+      icon: <IoStorefront className="text-lg" />,
+      visible: CLAVES_MICROSITIOS.some((key) => menuOptions.some((option) => option.key === key)),
+      activa: CLAVES_MICROSITIOS.includes(vistaActiva),
+      onClick: () => abrirOpcionMenu(menuOptions.find((option) => CLAVES_MICROSITIOS.includes(option.key))),
+    },
+    {
+      key: "agenda",
+      label: "Agenda",
+      descripcion: "Eventos de Vivir y Convivir",
+      icon: <FaCalendarDays className="text-lg" />,
+      visible: menuOptions.some((option) => option.key === "eventos_vc"),
+      activa: CLAVES_AGENDA.includes(vistaActiva),
+      onClick: () => setVistaActiva("eventos_vc"),
+    },
+    {
+      key: "descuentos",
+      label: "Descuentos",
+      descripcion: "Cupones",
+      icon: <FaTicketSimple className="text-lg" />,
+      visible: menuOptions.some((option) => option.key === "cupones"),
+      activa: CLAVES_DESCUENTOS.includes(vistaActiva),
+      onClick: () => setVistaActiva("cupones"),
+    },
+    {
+      key: "recetas",
+      label: "Recetas",
+      descripcion: "Recetas del sitio",
+      icon: <FaUtensils className="text-lg" />,
+      visible: menuOptions.some((option) => option.key === "recetas"),
+      activa: vistaActiva === "recetas",
+      onClick: () => setVistaActiva("recetas"),
+    },
+    {
+      key: "chatbot",
+      label: "Chatbot",
+      descripcion: "Preguntas del chatbot",
+      icon: <IoStatsChart className="text-lg" />,
+      visible: menuOptions.some((option) => option.key === "chatbot"),
+      activa: vistaActiva === "chatbot",
+      onClick: () => setVistaActiva("chatbot"),
+    },
+    {
+      key: "infografias",
+      label: "Infografías",
+      descripcion: "Infografías del sitio",
+      icon: <FaLightbulb className="text-lg" />,
+      visible: menuOptions.some((option) => option.key === "infografias"),
+      activa: vistaActiva === "infografias",
+      onClick: () => setVistaActiva("infografias"),
+    },
+    {
+      key: "otro",
+      label: "Otro",
+      descripcion: "Noticia, entrevista, banners y lo demás",
+      icon: <FaEllipsis className="text-lg" />,
+      visible: CLAVES_OTROS.some((key) => menuOptions.some((option) => option.key === key)),
+      activa: CLAVES_OTROS.includes(vistaActiva),
+      onClick: () => {
+        const primera = CLAVES_OTROS
+          .map((key) => menuOptions.find((option) => option.key === key))
+          .find(Boolean);
+        if (primera) abrirOpcionMenu(primera);
+      },
+    },
+  ].filter((item) => item.visible);
+
+  const abrirOpcionMenu = (option) => {
+    if (option.key === "restaurante_link") {
+      setVistaActiva("restaurante_link");
+    } else if (option.key === "mis_restaurantes") {
+      setVistaActiva("mis_restaurantes");
+    } else if (option.key === "cupones") {
+      setVistaActiva("cupones");
+    } else if (option.key === "eventos") {
+      navigate("/dashboard-vivir-convivir/notas");
+    } else if (option.key === "eventos_vc") {
+      setVistaActiva("eventos_vc");
+    } else if (option.key === "proveedores_eventos") {
+      setVistaActiva("proveedores_eventos");
+    } else if (option.key === "revista_vc") {
+      setVistaActiva("revista_vc");
+    } else if (option.key === "tematicas") {
+      setVistaActiva("tematicas");
+    } else if (option.key === "codigos_admin") {
+      setVistaActiva("codigos_admin");
+    } else if (option.key === "reportes_correos") {
+      setVistaActiva("reportes_correos");
+    } else if (option.key === "descargas_b2c") {
+      navigate("/reporte-descargas-b2c");
+    } else if (option.key === "ednl") {
+      navigate("/ednl");
+    } else if (option.key === "mediainc") {
+      setVistaActiva("mediainc");
+    } else {
+      setVistaActiva(option.key);
+    }
+    handleMenuClose();
+  };
+
+  // Vivir carga su propio listado; no bloquear toda la pantalla con skeleton/error de /notas/todas.
+  if (cargando && marcaNotas !== "vivir" && vistaActiva === "notas") {
     // Skeleton grid: muestra el shell del layout sin esperar datos. Reduce
     // perceived loading time vs un spinner generico.
     // Solo 6 cards (no notasPorPagina=15) para no ahogar la CPU/GPU con
@@ -920,7 +1256,7 @@ const ListaNotas = () => {
     (rolUsuario === "invitado" ||
       (usuario?.permisos && usuario.permisos !== "todos"));
 
-  if (error && !esError403SinPermisos) {
+  if (error && !esError403SinPermisos && marcaNotas !== "vivir" && vistaActiva === "notas") {
     // Para otros errores (no 403 por permisos), mostrar el componente de error normal
     return <ErrorNotas error={error} onRetry={fetchTodasLasNotas} />;
   }
@@ -1046,7 +1382,7 @@ const ListaNotas = () => {
         </div>
 
         {/* Menú de pestañas - Solo mostrar si hay más de 1 opción */}
-        {usuario?.rol !== "colaborador" && menuOptions.length > 1 && (
+        {usuario?.rol !== "colaborador" && menuVisible.length > 0 && (
           <div className="flex justify-start items-center gap-3 py-2 rounded-md">
             <Button
               aria-controls={open ? "fade-menu" : undefined}
@@ -1058,8 +1394,26 @@ const ListaNotas = () => {
               color="inherit"
               sx={{ backgroundColor: "#ffff", color: "#222" }}
             >
-              {menuOptions.find((opt) => opt.key === vistaActiva)?.label ||
-                "Menú"}
+              {vistaActiva === "general"
+                ? "General"
+                : CLAVES_METRICAS.includes(vistaActiva)
+                ? "Métricas"
+                : CLAVES_NEWSLETTER.includes(vistaActiva)
+                  ? "Newsletter"
+                  : CLAVES_CORREOS.includes(vistaActiva)
+                  ? "Correos"
+                  : CLAVES_MICROSITIOS.includes(vistaActiva)
+                    ? "Micrositios"
+                    : CLAVES_AGENDA.includes(vistaActiva)
+                      ? "Agenda"
+                      : CLAVES_DESCUENTOS.includes(vistaActiva)
+                        ? "Descuentos"
+                        : CLAVES_REVISTA.includes(vistaActiva)
+                          ? "Revista Digital"
+                          : CLAVES_OTROS.includes(vistaActiva)
+                            ? "Otro"
+                            : menuOptions.find((opt) => opt.key === vistaActiva)?.label ||
+                              "Menú"}
             </Button>
             <Menu
               id="fade-menu"
@@ -1068,38 +1422,55 @@ const ListaNotas = () => {
               onClose={handleMenuClose}
               TransitionComponent={Fade}
             >
-              {menuOptions.map((option) => (
+              {menuVisible.map((option) => (
                 <MenuItem
                   key={option.key}
                   onClick={() => {
-                    if (option.key === "restaurante_link") {
-                      navigate("/formulario");
-                    } else if (option.key === "mis_restaurantes") {
-                      setVistaActiva("mis_restaurantes");
-                    } else if (option.key === "cupones") {
-                      navigate("/dashboardtickets");
-                    } else if (option.key === "eventos") {
-                      navigate("/dashboard-vivir-convivir/notas");
-                    } else if (option.key === "proveedores_eventos") {
-                      navigate("/proveedores-eventos");
-                    } else if (option.key === "tematicas") {
-                      setVistaActiva("tematicas");
-                    } else if (option.key === "codigos_admin") {
-                      navigate("/admin/codigos");
-                    } else if (option.key === "reportes_correos") {
-                      navigate("/reportes-correos-micrositios");
-                    } else if (option.key === "descargas_b2c") {
-                      navigate("/reporte-descargas-b2c");
-                    } else if (option.key === "ednl") {
-                      navigate("/ednl");
-                    } else if (option.key === "mediainc") {
-                      setVistaActiva("mediainc");
-                    } else {
-                      setVistaActiva(option.key);
+                    if (option.key === "metricas_menu") {
+                      const primera = opcionesMetricas[0];
+                      if (primera) abrirOpcionMenu(primera);
+                      else handleMenuClose();
+                      return;
                     }
-                    handleMenuClose();
+                    if (option.key === "micrositios_menu") {
+                      const primera = CLAVES_MICROSITIOS
+                        .map((key) => menuOptions.find((item) => item.key === key))
+                        .find(Boolean);
+                      if (primera) abrirOpcionMenu(primera);
+                      else handleMenuClose();
+                      return;
+                    }
+                    if (option.key === "agenda_menu") {
+                      const primera = CLAVES_AGENDA
+                        .map((key) => menuOptions.find((item) => item.key === key))
+                        .find(Boolean);
+                      if (primera) abrirOpcionMenu(primera);
+                      else handleMenuClose();
+                      return;
+                    }
+                    if (option.key === "descuentos_menu") {
+                      const primera = CLAVES_DESCUENTOS
+                        .map((key) => menuOptions.find((item) => item.key === key))
+                        .find(Boolean);
+                      if (primera) abrirOpcionMenu(primera);
+                      else handleMenuClose();
+                      return;
+                    }
+                    abrirOpcionMenu(option);
                   }}
-                  selected={vistaActiva === option.key}
+                  selected={
+                    option.key === "metricas_menu"
+                      ? CLAVES_METRICAS.includes(vistaActiva)
+                      : option.key === "correos"
+                        ? CLAVES_CORREOS.includes(vistaActiva)
+                        : option.key === "micrositios_menu"
+                          ? CLAVES_MICROSITIOS.includes(vistaActiva)
+                          : option.key === "agenda_menu"
+                            ? CLAVES_AGENDA.includes(vistaActiva)
+                            : option.key === "descuentos_menu"
+                              ? CLAVES_DESCUENTOS.includes(vistaActiva)
+                              : vistaActiva === option.key
+                  }
                 >
                   {option.icon}
                   {option.label}
@@ -1109,65 +1480,106 @@ const ListaNotas = () => {
           </div>
         )}
       </div>
-      {/* Contenido de las pestañas */}
+      {usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b" && vistaActiva !== "general" && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setVistaActiva("general")}
+            className="inline-flex items-center rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-gray-800 shadow-sm ring-1 ring-black/10 transition hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+          >
+            ← Volver
+          </button>
+        </div>
+      )}
+      {/* Contenido de las pestañas. General no muestra nada de las secciones. */}
       <div>
+        {vistaActiva === "general" && (
+          <section aria-label="Secciones">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {seccionesInicio.filter((item) => item.key !== "general").map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={item.onClick}
+                  className="group flex items-center gap-4 rounded-2xl bg-white px-5 py-5 text-left shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-blue-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+                >
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#fff200] text-black">
+                    {item.icon}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xl font-semibold text-gray-900">{item.label}</span>
+                    <span className="mt-0.5 block text-sm text-gray-500">{item.descripcion}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         {vistaActiva === "notas" && (
           <>
-            {/* Barra de búsqueda y filtros para vista de notas */}
-            <div className="flex justify-between mb-5 gap-4 items-center">
-              {/* Barra de búsqueda - solo para no colaboradores y no vendedores/b2b */}
-              {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
-                <div className="flex-1 max-w-md">
-                  <SearchNotasLocal
-                    searchTerm={searchTerm}
-                    setSearchTerm={handleSetSearchTerm}
-                  />
-                  <div className="flex gap-2 mt-2 flex-wrap">
-                    <FiltroEstadoNota estado={estado} setEstado={handleSetEstado} />
-                    <FiltroTipoCliente tipoCliente={tipoCliente} setTipoCliente={handleSetTipoCliente} />
-                    <FiltroFormatoNota formatoNota={formatoNota} setFormatoNota={handleSetFormatoNota} />
-                    <FiltroAutor autor={autor} setAutor={handleSetAutor} />
-                    <FiltroFechas fechaRange={fechaRange} setFechaRange={handleSetFechaRange} />
-                    <FiltroVistas vistas={vistas} setVistas={handleSetVistas} ordenVistas={ordenVistas} setOrdenVistas={handleSetOrdenVistas} />
+            {/* Toolbar Notas: búsqueda siempre visible | marcas | Nueva Nota */}
+            <div className="mb-6 space-y-3">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
+                  <div className="w-full max-w-sm shrink-0">
+                    <SearchNotasLocal
+                      searchTerm={searchTerm}
+                      setSearchTerm={handleSetSearchTerm}
+                    />
                   </div>
+                )}
+
+                {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
+                  <div className="min-w-0 flex-1 flex justify-center lg:justify-start">
+                    <SelectorMarcasNotas marcaActiva={marcaNotas} onChange={setMarcaNotas} />
+                  </div>
+                )}
+
+                <div className="flex shrink-0 items-center gap-2 lg:ml-auto">
+                  {usuario?.rol === "colaborador" ? (
+                    <Suspense fallback={
+                      <div className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg">
+                        <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white mr-2"></div>
+                        Cargando...
+                      </div>
+                    }>
+                      <MenuColaboradoresDashboard />
+                    </Suspense>
+                  ) : (
+                    (usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
+                      <Link
+                        to={NUEVA_NOTA_POR_MARCA[marcaNotas] || NUEVA_NOTA_POR_MARCA.comer}
+                        className="inline-flex items-center px-4 py-2.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 rounded-xl shadow-sm"
+                      >
+                        <svg
+                          className="-ml-0.5 mr-2 h-5 w-5"
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                        Nueva Nota
+                      </Link>
+                    )
+                  )}
+                </div>
+              </div>
+
+              {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && marcaNotas !== "vivir" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <FiltroEstadoNota estado={estado} setEstado={handleSetEstado} />
+                  <FiltroTipoCliente tipoCliente={tipoCliente} setTipoCliente={handleSetTipoCliente} />
+                  <FiltroFormatoNota formatoNota={formatoNota} setFormatoNota={handleSetFormatoNota} />
+                  <FiltroAutor autor={autor} setAutor={handleSetAutor} />
+                  <FiltroFechas fechaRange={fechaRange} setFechaRange={handleSetFechaRange} />
+                  <FiltroVistas vistas={vistas} setVistas={handleSetVistas} ordenVistas={ordenVistas} setOrdenVistas={handleSetOrdenVistas} />
                 </div>
               )}
-
-              {/* Contenedor de acciones derecha */}
-              <div className="flex gap-2 items-center">
-                {usuario?.rol === "colaborador" ? (
-                  <Suspense fallback={
-                    <div className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg">
-                      <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white mr-2"></div>
-                      Cargando...
-                    </div>
-                  }>
-                    <MenuColaboradoresDashboard />
-                  </Suspense>
-                ) : (
-                  // Ocultar botón "Nueva Nota" para Vendedor y B2B
-                  (usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
-                    <Link
-                      to="/dashboard/nota/nueva"
-                      className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 rounded-lg"
-                    >
-                      <svg
-                        className="-ml-1 mr-2 h-5 w-5"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                      Nueva Nota
-                    </Link>
-                  )
-                )}
-              </div>
             </div>
 
             {usuario?.rol === "colaborador" ? (
@@ -1175,8 +1587,16 @@ const ListaNotas = () => {
               <Suspense fallback={<LazyFallback />}>
                 <ListaBlogsColaborador />
               </Suspense>
+            ) : marcaNotas === "vivir" ? (
+              <Suspense fallback={<LazyFallback />}>
+                <ListaEventosColaboradores
+                  modo="notas"
+                  busquedaExterna={searchTerm}
+                  esconderCampoBusqueda
+                />
+              </Suspense>
             ) : (
-              // Si NO es colaborador, mostrar la lista de notas normal
+              // Comer y Beber / Sur de Texas: lista de notas de Residente
               <>
                 {!notas || notas.length === 0 ? (
                   (searchTerm || estado || autor || tipoCliente || fechaRange.desde || fechaRange.hasta) ? (
@@ -1411,6 +1831,31 @@ const ListaNotas = () => {
           </Suspense>
         )}
 
+        {CLAVES_OTROS.includes(vistaActiva) && (
+          <nav aria-label="Otras secciones" className="flex flex-wrap items-center gap-2">
+            {CLAVES_OTROS.map((key) => menuOptions.find((option) => option.key === key))
+              .filter(Boolean)
+              .map((option) => {
+                const activa = vistaActiva === option.key;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    onClick={() => abrirOpcionMenu(option)}
+                    aria-pressed={activa}
+                    className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                      activa
+                        ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
+                        : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+          </nav>
+        )}
+
         {vistaActiva === "banners" && (
           <Suspense fallback={<LazyFallback />}>
             <BannersDashboard />
@@ -1429,18 +1874,75 @@ const ListaNotas = () => {
           </Suspense>
         )}
 
-        {vistaActiva === "newsletter" && (
-          <Suspense fallback={<LazyFallback />}>
-            <div className="text-center text-lg">
-              <FormNewsletter />
-            </div>
-          </Suspense>
+        {(vistaActiva === "newsletter" || vistaActiva === "correos") && (
+          <div className="space-y-4">
+            <nav aria-label="Newsletter" className="flex flex-wrap items-center gap-2">
+              {CLAVES_NEWSLETTER.map((key) => menuOptions.find((option) => option.key === key))
+                .filter(Boolean)
+                .map((option) => {
+                  const activa = vistaActiva === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setVistaActiva(option.key)}
+                      aria-pressed={activa}
+                      className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                        activa
+                          ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
+                          : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+            </nav>
+            {vistaActiva === "newsletter" && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="text-center text-lg">
+                  <FormNewsletter />
+                </div>
+              </Suspense>
+            )}
+            {vistaActiva === "correos" && (
+              <Suspense fallback={<LazyFallback />}>
+                <CampanasNewsletter />
+              </Suspense>
+            )}
+          </div>
         )}
 
-        {vistaActiva === "correos" && (
-          <Suspense fallback={<LazyFallback />}>
-            <CampanasNewsletter />
-          </Suspense>
+        {CLAVES_CORREOS.includes(vistaActiva) && (
+          <div className="space-y-4">
+            <nav aria-label="Secciones de correos" className="flex flex-wrap items-center gap-2">
+              {CLAVES_CORREOS.map((key) => menuOptions.find((option) => option.key === key))
+                .filter(Boolean)
+                .map((option) => {
+                  const activa = vistaActiva === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setVistaActiva(option.key)}
+                      aria-pressed={activa}
+                      className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                        activa
+                          ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
+                          : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+            </nav>
+            {vistaActiva === "reportes_correos" && (
+              <Suspense fallback={<LazyFallback />}>
+                <ReportesCorreosMicrositios />
+              </Suspense>
+            )}
+          </div>
         )}
         {vistaActiva === "infografias" && (
           <Suspense fallback={<LazyFallback />}>
@@ -1449,12 +1951,72 @@ const ListaNotas = () => {
             </div>
           </Suspense>
         )}
-        {vistaActiva === "comunidad" && (
-          <Suspense fallback={<LazyFallback />}>
-            <div className="text-center text-lg">
-              <ComunidadAutores />
-            </div>
-          </Suspense>
+        {CLAVES_METRICAS.includes(vistaActiva) && (
+          <div className="space-y-4">
+            <nav aria-label="Secciones de métricas" className="flex flex-wrap items-center gap-2">
+              {opcionesMetricas.map((option) => {
+                const activa = vistaActiva === option.key;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    onClick={() => setVistaActiva(option.key)}
+                    aria-pressed={activa}
+                    className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                      activa
+                        ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
+                        : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </nav>
+            {vistaActiva === "metricas_b2b" && esSuperAdmin && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="w-full"><MetricasB2B /></div>
+              </Suspense>
+            )}
+            {vistaActiva === "banners_clientes" && esSuperAdmin && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="w-full"><BannersClientesDashboard /></div>
+              </Suspense>
+            )}
+            {vistaActiva === "codigos_admin" && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="w-full"><GestionCodigos /></div>
+              </Suspense>
+            )}
+            {vistaActiva === "usuarios_b2b" && esSuperAdmin && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="w-full"><UsuariosB2BPanel /></div>
+              </Suspense>
+            )}
+            {vistaActiva === "usuarios" && esSuperAdmin && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="text-center text-lg"><ListaNotasUsuarios /></div>
+              </Suspense>
+            )}
+            {vistaActiva === "comunidad" && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="text-center text-lg"><ComunidadAutores /></div>
+              </Suspense>
+            )}
+            {vistaActiva === "citas_b2b" && esSuperAdmin && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="w-full"><CitasB2B /></div>
+              </Suspense>
+            )}
+            {vistaActiva === "todob2b" && esSuperAdmin && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="w-full"><TodoB2b /></div>
+              </Suspense>
+            )}
+            {vistaActiva === "vetados" && (
+              <div className="w-full"><ClientesVetados /></div>
+            )}
+          </div>
         )}
         {vistaActiva === "uanl" && (
           <Suspense fallback={<LazyFallback />}>
@@ -1463,21 +2025,38 @@ const ListaNotas = () => {
             </div>
           </Suspense>
         )}
-        {vistaActiva === "usuarios" && (
-          esSuperAdmin ? (
-            <Suspense fallback={<LazyFallback />}>
-              <div className="text-center text-lg">
-                <ListaNotasUsuarios />
-              </div>
-            </Suspense>
-          ) : null
-        )}
-        {vistaActiva === "cupones" && (
-          <Suspense fallback={<LazyFallback />}>
-            <div className="text-center text-lg">
-              <ListaTickets />
-            </div>
-          </Suspense>
+        {CLAVES_DESCUENTOS.includes(vistaActiva) && (
+          <div className="space-y-4">
+            <nav aria-label="Descuentos" className="flex flex-wrap items-center gap-2">
+              {CLAVES_DESCUENTOS.map((key) => menuOptions.find((option) => option.key === key))
+                .filter(Boolean)
+                .map((option) => {
+                  const activa = vistaActiva === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setVistaActiva(option.key)}
+                      aria-pressed={activa}
+                      className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                        activa
+                          ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
+                          : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+            </nav>
+            {vistaActiva === "cupones" && (
+              <Suspense fallback={<LazyFallback />}>
+                <div className="text-center text-lg">
+                  <ListaTickets />
+                </div>
+              </Suspense>
+            )}
+          </div>
         )}
         {vistaActiva === "recetas" && (
           <Suspense fallback={<LazyFallback />}>
@@ -1525,56 +2104,6 @@ const ListaNotas = () => {
             </div>
           </Suspense>
         )}
-        {vistaActiva === "vetados" && (
-          <div className="w-full">
-            <ClientesVetados />
-          </div>
-        )}
-        {vistaActiva === "todob2b" && (
-          esSuperAdmin ? (
-            <Suspense fallback={<LazyFallback />}>
-              <div className="w-full">
-                <TodoB2b />
-              </div>
-            </Suspense>
-          ) : null
-        )}
-        {vistaActiva === "usuarios_b2b" && (
-          esSuperAdmin ? (
-            <Suspense fallback={<LazyFallback />}>
-              <div className="w-full">
-                <UsuariosB2BPanel />
-              </div>
-            </Suspense>
-          ) : null
-        )}
-        {vistaActiva === "citas_b2b" && (
-          esSuperAdmin ? (
-            <Suspense fallback={<LazyFallback />}>
-              <div className="w-full">
-                <CitasB2B />
-              </div>
-            </Suspense>
-          ) : null
-        )}
-        {vistaActiva === "metricas_b2b" && (
-          esSuperAdmin ? (
-            <Suspense fallback={<LazyFallback />}>
-              <div className="w-full">
-                <MetricasB2B />
-              </div>
-            </Suspense>
-          ) : null
-        )}
-        {vistaActiva === "banners_clientes" && (
-          esSuperAdmin ? (
-            <Suspense fallback={<LazyFallback />}>
-              <div className="w-full">
-                <BannersClientesDashboard />
-              </div>
-            </Suspense>
-          ) : null
-        )}
         {/* Compat URL antigua ?vista=trebol21 */}
         {vistaActiva === "trebol21" && (
           esSuperAdmin ? (
@@ -1602,10 +2131,44 @@ const ListaNotas = () => {
           </Suspense>
         )}
 
-        {vistaActiva === "tematicas" && (
-          <Suspense fallback={<LazyFallback />}>
-            <TematicasDashboard />
-          </Suspense>
+        {CLAVES_REVISTA.includes(vistaActiva) && (
+          <div className="space-y-4">
+            <nav aria-label="Revista digital" className="flex flex-wrap items-center gap-2">
+              {CLAVES_REVISTA.map((key) => menuOptions.find((option) => option.key === key))
+                .filter(Boolean)
+                .map((option) => {
+                  const activa = vistaActiva === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setVistaActiva(option.key)}
+                      aria-pressed={activa}
+                      className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                        activa
+                          ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
+                          : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+            </nav>
+            {vistaActiva === "tematicas" && (
+              <Suspense fallback={<LazyFallback />}>
+                <TematicasDashboard />
+              </Suspense>
+            )}
+            {vistaActiva === "revista_vc" && (
+              <Suspense fallback={<LazyFallback />}>
+                <TematicasDashboard
+                  medio="vivir-convivir"
+                  notaEditarBase="/dashboard-vivir-convivir/notas/editar"
+                />
+              </Suspense>
+            )}
+          </div>
         )}
 
         {vistaActiva === "centro" && (
@@ -1620,7 +2183,73 @@ const ListaNotas = () => {
           </Suspense>
         )}
 
-        {vistaActiva === "mis_restaurantes" && (
+        {CLAVES_AGENDA.includes(vistaActiva) && (
+          <div className="space-y-4">
+            <nav aria-label="Agenda" className="flex flex-wrap items-center gap-2">
+              {CLAVES_AGENDA.map((key) => menuOptions.find((option) => option.key === key))
+                .filter(Boolean)
+                .map((option) => {
+                  const activa = vistaActiva === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setVistaActiva(option.key)}
+                      aria-pressed={activa}
+                      className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                        activa
+                          ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
+                          : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+            </nav>
+            {vistaActiva === "eventos_vc" && (
+              <Suspense fallback={<LazyFallback />}>
+                <ListaEventosColaboradores modo="eventos" />
+              </Suspense>
+            )}
+          </div>
+        )}
+
+        {CLAVES_MICROSITIOS.includes(vistaActiva) && (
+          <div className="space-y-4">
+            <nav aria-label="Micrositios" className="flex flex-wrap items-center gap-2">
+              {CLAVES_MICROSITIOS.map((key) => menuOptions.find((option) => option.key === key))
+                .filter(Boolean)
+                .map((option) => {
+                  const activa = vistaActiva === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setVistaActiva(option.key)}
+                      aria-pressed={activa}
+                      className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                        activa
+                          ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
+                          : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+            </nav>
+            {vistaActiva === "proveedores_eventos" && (
+              <Suspense fallback={<LazyFallback />}>
+                <ListaProveedoresEventos />
+              </Suspense>
+            )}
+            {vistaActiva === "restaurante_link" && (
+              <Suspense fallback={<LazyFallback />}>
+                <FormularioMain />
+              </Suspense>
+            )}
+            {vistaActiva === "mis_restaurantes" && (
           <div className="w-full">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-800">Mis Restaurantes</h2>
@@ -1696,6 +2325,8 @@ const ListaNotas = () => {
                   </div>
                 ))}
               </div>
+            )}
+          </div>
             )}
           </div>
         )}
