@@ -4,10 +4,10 @@ import { obtenerVideos } from "../../../api/videosApi";
 import { useAuth } from "../../../Context";
 import ResponsiveImg from "../../../ResponsiveImg";
 
-const VIDEOS_POR_VISTA_DESKTOP = 7;
+const VIDEOS_POR_VISTA_DESKTOP = 4;
 const GAP_PX = 24;
 
-// Tarjeta de video (vertical, alargada)
+// Tarjeta de video (miniatura 16:9)
 const VideoCard = ({ video, onClick }) => (
     <div
         className="group relative overflow-hidden rounded-xl cursor-pointer bg-neutral-900"
@@ -17,12 +17,12 @@ const VideoCard = ({ video, onClick }) => (
             }
         }}
     >
-        <div className="aspect-[7/13] w-full overflow-hidden">
+        <div className="aspect-video w-full overflow-hidden">
             <ResponsiveImg
                 src={video.imagen || `${urlApi}fotos/fotos-estaticas/fotodeprueba.png`}
                 alt={video.url || "video"}
                 width={400}
-                height={743}
+                height={225}
                 widths={[200, 400, 600]}
                 sizes="(max-width: 768px) 50vw, 200px"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -72,11 +72,9 @@ const VideosHorizontalCarrusel = () => {
     useEffect(() => {
         const onResize = () => {
             const w = window.innerWidth;
-            if (w < 640) setPerView(2);
-            else if (w < 768) setPerView(3);
-            else if (w < 1024) setPerView(4);
-            else if (w < 1280) setPerView(5);
-            else if (w < 1536) setPerView(6);
+            if (w < 640) setPerView(1);
+            else if (w < 768) setPerView(2);
+            else if (w < 1024) setPerView(3);
             else setPerView(VIDEOS_POR_VISTA_DESKTOP);
         };
         onResize();

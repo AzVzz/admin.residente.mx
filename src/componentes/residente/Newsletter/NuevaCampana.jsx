@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../Context";
 import { urlApi, imgApi } from "../../api/url";
 import { catalogoNotasGetTodas } from "../../api/notasPublicadasGet";
+import { obtenerVideos } from "../../api/videosApi";
 import { useDebounce } from "../../../hooks/useDebounce";
 import EditorTextoRico from "./EditorTextoRico";
 
@@ -89,6 +90,19 @@ const IconSeparator = () => (
     <path d="M3 12h18M12 5v2M12 17v2"/>
   </svg>
 );
+
+const IconVideo = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+    <rect x="3" y="5" width="14" height="14" rx="2"/>
+    <path d="m17 10 4-2v8l-4-2"/>
+  </svg>
+);
+
+function srcMiniaturaVideo(imagen) {
+  if (!imagen) return "";
+  if (/^https?:\/\//i.test(imagen)) return imagen;
+  return `${imgApi}${imagen.startsWith("/") ? imagen.slice(1) : `fotos/${imagen}`}`;
+}
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -970,6 +984,116 @@ const BloquePortada = ({ bloque, idx, total, onChange, onQuitar, onMover, token 
   );
 };
 
+// ── Componente: Bloque Video (solo miniatura + link) ─────────────────────────
+
+const BloqueVideo = ({ bloque, idx, total, onChange, onQuitar, onMover, onElegir, onColocar, token }) => {
+  const [abierto, setAbierto] = useState(!bloque.imagen);
+  const [videos, setVideos] = useState([]);
+  const [cargando, setCargando] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const miniatura = srcMiniaturaVideo(bloque.imagen);
+
+  useEffect(() => {
+    if (!abierto || videos.length > 0) return;
+    let cancelado = false;
+    setCargando(true);
+    obtenerVideos(token)
+      .then((lista) => {
+        if (cancelado) return;
+        const conPortada = (lista || []).filter((v) => v.imagen && v.activo !== false && v.estado !== false && v.estado !== 0);
+        setVideos(conPortada);
+      })
+      .finally(() => { if (!cancelado) setCargando(false); });
+    return () => { cancelado = true; };
+  }, [abierto, token, videos.length]);
+
+  const q = busqueda.trim().toLowerCase();
+  const filtrados = q
+    ? videos.filter((v) => String(v.titulo || "").toLowerCase().includes(q) || String(v.id) === q)
+    : videos;
+
+  return (
+    <div className="border border-violet-200 rounded-lg overflow-hidden">
+      <div className="flex items-center gap-2 px-3 py-2 bg-violet-50 cursor-grab active:cursor-grabbing select-none">
+        <span className="text-violet-200"><IconDrag /></span>
+        <span className="text-xs text-violet-400 font-bold w-4 shrink-0">{idx + 1}</span>
+        <span className="text-violet-500"><IconVideo /></span>
+        {miniatura && (
+          <img src={miniatura} alt="" className="w-8 h-[18px] object-cover shrink-0 rounded"
+            onError={(e) => { e.target.style.display = "none"; }} />
+        )}
+        <span className="flex-1 text-xs font-medium text-violet-900 truncate">{bloque.titulo || "Video"}</span>
+        <span className="text-xs bg-violet-200 text-violet-800 px-2 py-0.5 rounded font-semibold shrink-0">Video</span>
+        <BotonesMover idx={idx} total={total} onMover={onMover} />
+        <button onPointerDown={(e) => e.stopPropagation()} onClick={() => onQuitar(idx)} className="text-red-400 hover:text-red-600 p-1 ml-1"><IconClose /></button>
+      </div>
+
+      <div className="px-3 py-3 space-y-2 border-t border-violet-100 bg-white">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-gray-500">Solo se usa la imagen del video.</p>
+          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => setAbierto((v) => !v)}
+            className="text-xs border border-violet-200 text-violet-800 px-2 py-1 rounded hover:bg-violet-50">
+            {bloque.imagen ? "Cambiar video" : "Seleccionar video"}
+          </button>
+        </div>
+
+        {miniatura && (
+          <img src={miniatura} alt={bloque.titulo || "Video"} className="w-full aspect-video object-cover rounded border border-gray-100 bg-black"
+            onError={(e) => { e.target.style.display = "none"; }} />
+        )}
+
+        {abierto && (
+          <div className="border border-gray-200 rounded-lg p-2 bg-gray-50 space-y-2">
+            <input type="text" value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar video..."
+              className="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:border-gray-500 bg-white" />
+            {cargando && <p className="text-xs text-gray-400 py-2 text-center">Cargando videos...</p>}
+            {!cargando && filtrados.length === 0 && <p className="text-xs text-gray-400 py-2 text-center">No hay videos con imagen.</p>}
+            <div className="space-y-1 max-h-48 overflow-y-auto">
+              {filtrados.map((video) => {
+                const thumb = srcMiniaturaVideo(video.imagen);
+                const elegido = String(bloque.video_id) === String(video.id);
+                return (
+                  <button key={video.id} type="button"
+                    onClick={() => { onElegir(idx, video); setAbierto(false); }}
+                    className={`w-full flex items-center gap-2 border rounded p-1.5 text-left text-xs ${elegido ? "border-violet-400 bg-violet-50" : "border-gray-200 bg-white hover:border-violet-300"}`}>
+                    {thumb && <img src={thumb} alt="" className="w-12 h-[27px] object-cover rounded shrink-0 bg-black" onError={(e) => { e.target.style.display = "none"; }} />}
+                    <span className="truncate flex-1">{video.titulo || `Video ${video.id}`}</span>
+                    {elegido && <IconCheck />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Link al hacer clic en la imagen</label>
+          <input type="text" value={bloque.link || ""} onChange={(e) => onChange(idx, "link", e.target.value)}
+            placeholder="https://residente.mx/videos/video-..."
+            className="w-full border border-gray-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-gray-400" />
+        </div>
+
+        <div>
+          <p className="text-xs text-gray-500 mb-1">Posición en el contenido</p>
+          <div className="flex gap-1" onPointerDown={(e) => e.stopPropagation()}>
+            {[
+              ["inicio", "Inicio"],
+              ["medio", "En medio"],
+              ["abajo", "Abajo"],
+            ].map(([valor, label]) => (
+              <button key={valor} type="button" onClick={() => onColocar(idx, valor)}
+                className="flex-1 text-xs border border-gray-200 rounded px-2 py-1 hover:bg-gray-50">
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // ── Componente principal ─────────────────────────────────────────────────────
 
 const NuevaCampana = () => {
@@ -1040,7 +1164,7 @@ const NuevaCampana = () => {
         if (!Array.isArray(bloques)) bloques = [];
 
         bloques = await Promise.all(bloques.map(async (b) => {
-          if (b.tipo === "restaurantes" || b.tipo === "cupones" || b.tipo === "imagen" || b.tipo === "texto" || b.tipo === "link" || b.tipo === "separador" || b.tipo === "portada") return b;
+          if (b.tipo === "restaurantes" || b.tipo === "cupones" || b.tipo === "imagen" || b.tipo === "video" || b.tipo === "texto" || b.tipo === "link" || b.tipo === "separador" || b.tipo === "portada") return b;
           // Si ya tiene la clave descripcion (aunque sea vacía), respetarla — el usuario la editó
           if ("descripcion" in b) return b;
           try {
@@ -1081,7 +1205,7 @@ const NuevaCampana = () => {
 
   const agregarNota = async (nota) => {
     if (form.notas.length >= BLOQUES_MAX) return;
-    if (form.notas.find((b) => b.tipo !== "restaurantes" && b.tipo !== "cupones" && String(b.id) === String(nota.id))) return;
+    if (form.notas.find((b) => b.tipo !== "restaurantes" && b.tipo !== "cupones" && b.tipo !== "video" && String(b.id) === String(nota.id))) return;
 
     let descripcion = "";
     try {
@@ -1133,6 +1257,43 @@ const NuevaCampana = () => {
     if (form.notas.length >= BLOQUES_MAX) return;
     if (form.notas.some((b) => b.tipo === "portada")) return;
     setForm((prev) => ({ ...prev, notas: [...prev.notas, { tipo: "portada", url: "", link: "" }] }));
+  };
+
+  const agregarBloqueVideo = () => {
+    if (form.notas.length >= BLOQUES_MAX) return;
+    setForm((prev) => ({
+      ...prev,
+      notas: [...prev.notas, { tipo: "video", video_id: null, titulo: "", imagen: "", link: "" }],
+    }));
+  };
+
+  const elegirVideo = (idx, video) => {
+    const link = video.id ? `https://residente.mx/videos/video-${video.id}` : "";
+    setForm((prev) => {
+      const notas = [...prev.notas];
+      if (notas[idx]?.tipo !== "video") return prev;
+      notas[idx] = {
+        ...notas[idx],
+        video_id: video.id,
+        titulo: video.titulo || `Video ${video.id}`,
+        imagen: video.imagen || "",
+        link,
+      };
+      return { ...prev, notas };
+    });
+  };
+
+  const colocarBloqueVideo = (idx, posicion) => {
+    setForm((prev) => {
+      if (prev.notas[idx]?.tipo !== "video") return prev;
+      const restantes = prev.notas.length - 1;
+      const destino = posicion === "inicio"
+        ? 0
+        : posicion === "abajo"
+          ? restantes
+          : Math.floor(restantes / 2);
+      return { ...prev, notas: moverBloqueA(prev.notas, idx, destino) };
+    });
   };
 
   const actualizarBloque = (idx, campo, valor) => {
@@ -1212,7 +1373,7 @@ const NuevaCampana = () => {
     finally { setIsSending(false); }
   };
 
-  const TIPOS_NO_NOTA = new Set(["restaurantes", "cupones", "imagen", "texto", "link", "separador", "portada"]);
+  const TIPOS_NO_NOTA = new Set(["restaurantes", "cupones", "imagen", "video", "texto", "link", "separador", "portada"]);
   const idsNotasSeleccionadas = new Set(form.notas.filter((b) => !TIPOS_NO_NOTA.has(b.tipo)).map((b) => b.id));
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -1429,6 +1590,8 @@ const NuevaCampana = () => {
                       <BloqueCupones bloque={bloque} idx={idx} total={form.notas.length} onChange={actualizarBloque} onQuitar={quitarBloqueIdx} onMover={moverBloque} />
                     ) : bloque.tipo === "imagen" ? (
                       <BloqueImagen bloque={bloque} idx={idx} total={form.notas.length} onChange={actualizarBloque} onQuitar={quitarBloqueIdx} onMover={moverBloque} token={token} />
+                    ) : bloque.tipo === "video" ? (
+                      <BloqueVideo bloque={bloque} idx={idx} total={form.notas.length} onChange={actualizarBloque} onQuitar={quitarBloqueIdx} onMover={moverBloque} onElegir={elegirVideo} onColocar={colocarBloqueVideo} token={token} />
                     ) : bloque.tipo === "texto" ? (
                       <BloqueTexto bloque={bloque} idx={idx} total={form.notas.length} onChange={actualizarBloque} onQuitar={quitarBloqueIdx} onMover={moverBloque} />
                     ) : bloque.tipo === "link" ? (
@@ -1442,6 +1605,13 @@ const NuevaCampana = () => {
                 );
               })}
             </div>
+
+            <button onClick={agregarBloqueVideo} disabled={form.notas.length >= BLOQUES_MAX}
+              title="Agregar la imagen de un video con su link"
+              className="mt-3 w-full flex items-center justify-center gap-1.5 text-xs text-violet-800 border border-violet-200 px-3 py-2 rounded hover:bg-violet-50 transition-colors disabled:opacity-40">
+              <IconVideo /> Agregar video
+            </button>
+            <p className="mt-1 text-[11px] text-gray-400">Trae solo la miniatura. Debajo pones el link y puedes moverlo al inicio, en medio o abajo.</p>
           </div>
 
           {/* Buscador de notas */}

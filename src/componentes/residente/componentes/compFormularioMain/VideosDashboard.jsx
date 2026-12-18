@@ -57,13 +57,14 @@ const VideoCard = ({
   onEdit,
   onDelete,
   cambiando,
+  proporcion = "aspect-video",
 }) => {
   const titulo = etiquetaTitulo(video);
   const esArchivo = Boolean(video.archivo);
 
   return (
     <article className="flex flex-col text-left">
-      <div className="group relative overflow-hidden bg-neutral-900 aspect-[7/13] w-full">
+      <div className={`group relative overflow-hidden bg-neutral-900 w-full ${proporcion}`}>
         <img
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           src={video.imagen}
@@ -105,6 +106,11 @@ const VideoCard = ({
           {video.privado && (
             <span className="inline-flex px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-emerald-700 text-white">
               Paquete
+            </span>
+          )}
+          {video.lo_mas_nuevo && !video.privado && (
+            <span className="inline-flex px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-[#fff200] text-black">
+              Lo más nuevo
             </span>
           )}
         </div>
@@ -553,7 +559,9 @@ const VideosDashboard = () => {
     });
   });
   const idsAgrupados = new Set(grupos.flatMap((g) => g.videos.map((v) => v.id)));
-  const sinGrupo = videos.filter((v) => !idsAgrupados.has(v.id));
+  const novedadesGratis = videos.filter((v) => v.lo_mas_nuevo && !v.privado);
+  const idsNovedad = new Set(novedadesGratis.map((v) => v.id));
+  const sinGrupo = videos.filter((v) => !idsAgrupados.has(v.id) && !idsNovedad.has(v.id));
 
   const videosActivos = sinGrupo.filter((v) => v.activo);
   const videosInactivos = sinGrupo.filter((v) => !v.activo);
@@ -738,11 +746,62 @@ const VideosDashboard = () => {
               <FaPlus className="mr-2 h-4 w-4" />
               Crear video
             </button>
+            <button
+              type="button"
+              onClick={() => navigate("/videosFormulario?novedad=1")}
+              className="mt-3 inline-flex items-center rounded-md border-2 border-dashed border-neutral-400 px-4 py-2 text-sm font-semibold text-neutral-700 hover:border-neutral-900"
+            >
+              <FaPlus className="mr-2 h-4 w-4" />
+              Lo más nuevo
+            </button>
           </div>
         ) : (
           <div className="space-y-10">
             {/* Franja «+ Nuevo grupo»: siempre arriba del todo */}
             <GrupoNuevoTarjeta onCrear={crearGrupoNuevo} />
+            <button
+              type="button"
+              onClick={() => navigate("/videosFormulario?novedad=1")}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-neutral-300 bg-white text-sm font-semibold text-neutral-500 transition-colors hover:border-neutral-900 hover:text-neutral-900"
+            >
+              <FaPlus className="h-4 w-4" />
+              Lo más nuevo
+            </button>
+            {novedadesGratis.length > 0 && (
+              <section>
+                <h2 className="mb-4 text-lg font-medium text-gray-900">
+                  Lo más nuevo ({novedadesGratis.length})
+                </h2>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {novedadesGratis.map((video) => (
+                    <div key={video.id}>
+                      <VideoCard
+                        video={video}
+                        formatearFecha={formatearFecha}
+                        onToggle={toggleEstado}
+                        onEdit={(id) => navigate(`/videosFormulario/${id}`)}
+                        onDelete={setConfirmarEliminar}
+                        cambiando={videoCambiando}
+                      />
+                      <p className="mt-1 text-center text-[12px] text-black/55">
+                        Gratis hasta {(() => {
+                          const m = String(video.gratis_hasta || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+                          if (!m) return formatearFecha(video.gratis_hasta);
+                          return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString("es-ES", {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          });
+                        })()}
+                        {video.precio_novedad
+                          ? ` · luego ${Number(video.precio_novedad).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })}`
+                          : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
             {grupos.map((g) => {
               const entrando = grupoEntrando !== null && g.grupoId === grupoEntrando;
               const cerrado = entrando && !entradaAbierta;
@@ -824,7 +883,7 @@ const VideosDashboard = () => {
               {videosActivos.length === 0 ? (
                 <p className="text-sm text-gray-500">No hay videos activos.</p>
               ) : (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {videosActivos.map((video) => (
                     <VideoCard
                       key={video.id}
@@ -848,7 +907,7 @@ const VideosDashboard = () => {
               {videosInactivos.length === 0 ? (
                 <p className="text-sm text-gray-500">No hay videos inactivos.</p>
               ) : (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {videosInactivos.map((video) => (
                     <VideoCard
                       key={video.id}

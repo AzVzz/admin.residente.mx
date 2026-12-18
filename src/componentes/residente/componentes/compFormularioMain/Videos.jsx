@@ -12,6 +12,8 @@ const FormularioVideo = () => {
   const { token, usuario } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams(); // Obtener el ID de la URL si existe
+  const [params] = useSearchParams();
+  const esNovedadNueva = params.get("novedad") === "1";
 
   // Determinar si estamos en modo edición
   const esModoEdicion = !!id;
@@ -26,7 +28,11 @@ const FormularioVideo = () => {
     mandar_b2b: false,
     crisis_restaurantera: false,
     revista_digital: false,
+    lo_mas_nuevo: esNovedadNueva,
+    gratis_hasta: "",
+    precio_novedad: "",
   });
+  const [novedadYaDePago, setNovedadYaDePago] = useState(false);
 
   const [cargando, setCargando] = useState(false);
   const [cargandoInicial, setCargandoInicial] = useState(esModoEdicion);
@@ -70,7 +76,11 @@ const FormularioVideo = () => {
         mandar_b2b: Boolean(video.mandar_b2b),
         crisis_restaurantera: Boolean(video.crisis_restaurantera),
         revista_digital: Boolean(video.revista_digital),
+        lo_mas_nuevo: Boolean(video.lo_mas_nuevo),
+        gratis_hasta: video.gratis_hasta ? String(video.gratis_hasta).slice(0, 10) : "",
+        precio_novedad: video.precio_novedad != null ? String(video.precio_novedad) : "",
       });
+      setNovedadYaDePago(Boolean(video.paquete_novedad_id && video.privado));
       setTieneArchivo(Boolean(video.archivo));
 
       // Mostrar la imagen actual
@@ -143,6 +153,19 @@ const FormularioVideo = () => {
         return;
       }
 
+      if (formData.lo_mas_nuevo && !novedadYaDePago) {
+        if (!formData.gratis_hasta) {
+          setError("Elige en el calendario hasta qué día el video se ve gratis.");
+          setCargando(false);
+          return;
+        }
+        if (!(Number(formData.precio_novedad) > 0)) {
+          setError("Indica el precio que tendrá el video cuando pase esa fecha.");
+          setCargando(false);
+          return;
+        }
+      }
+
       if (!esModoEdicion && !formData.video) {
         setError("Sube el archivo de video.");
         setCargando(false);
@@ -165,6 +188,11 @@ const FormularioVideo = () => {
       formDataToSend.append("mandar_b2b", formData.mandar_b2b.toString());
       formDataToSend.append("crisis_restaurantera", formData.crisis_restaurantera.toString());
       formDataToSend.append("revista_digital", formData.revista_digital.toString());
+      formDataToSend.append("lo_mas_nuevo", formData.lo_mas_nuevo.toString());
+      if (formData.lo_mas_nuevo) {
+        formDataToSend.append("gratis_hasta", formData.gratis_hasta);
+        formDataToSend.append("precio_novedad", String(formData.precio_novedad));
+      }
 
       if (formData.video) {
         // Con archivo: la subida corre aparte (sigue aunque cambies de pantalla)
@@ -224,7 +252,11 @@ const FormularioVideo = () => {
               Regresar
             </button>
             <h1 className="text-3xl font-bold text-gray-900">
-              {esModoEdicion ? 'Editar Video' : 'Crear Nuevo Video'}
+              {esModoEdicion
+                ? "Editar Video"
+                : formData.lo_mas_nuevo
+                  ? "Video para Lo más nuevo"
+                  : "Crear Nuevo Video"}
             </h1>
           </div>
         </div>
@@ -316,6 +348,58 @@ const FormularioVideo = () => {
                 required
               />
             </div>
+
+            {formData.lo_mas_nuevo && (
+              <div className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <p className="text-base font-medium text-gray-700">Lo más nuevo</p>
+                <p className="text-sm text-gray-500">
+                  Este video sale en la columna Lo más nuevo de B2B y se puede ver gratis hasta la fecha del calendario. Al día siguiente pasa a la sección de pago.
+                </p>
+                {novedadYaDePago ? (
+                  <p className="text-sm text-gray-700">
+                    Ya pasó a la sección de pago. El precio se cambia desde la pestaña Paquetes.
+                  </p>
+                ) : (
+                  <>
+                    <div>
+                      <label className="block text-base font-medium text-gray-700 mb-2">
+                        Calendario *
+                      </label>
+                      <input
+                        type="date"
+                        name="gratis_hasta"
+                        value={formData.gratis_hasta}
+                        onChange={handleInputChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        required
+                      />
+                      <p className="mt-2 text-sm text-gray-500">
+                        Hasta este día, inclusive, cualquiera puede verlo gratis.
+                      </p>
+                    </div>
+                    <div>
+                      <label className="block text-base font-medium text-gray-700 mb-2">
+                        Precio después de esa fecha *
+                      </label>
+                      <input
+                        type="number"
+                        name="precio_novedad"
+                        min="1"
+                        step="0.01"
+                        value={formData.precio_novedad}
+                        onChange={handleInputChange}
+                        placeholder="499"
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        required
+                      />
+                      <p className="mt-2 text-sm text-gray-500">
+                        En pesos. Cuando pase la fecha, el video aparece en la sección de pago con este precio.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Tipo de Video */}
             <div>

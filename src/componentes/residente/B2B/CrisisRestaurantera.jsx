@@ -108,7 +108,7 @@ const CrisisRestaurantera = () => {
                   aria-label={titulo || `Video ${v.id}`}
                   className="group block"
                 >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-[#FFF200] transition-transform duration-200 sm:aspect-[4/3] group-hover:scale-[1.02] sm:group-hover:scale-[1.03]">
+                  <div className="relative aspect-video overflow-hidden bg-[#FFF200] transition-transform duration-200 group-hover:scale-[1.02] sm:group-hover:scale-[1.03]">
                     {v.imagen && (
                       <img
                         src={v.imagen}
