@@ -523,7 +523,10 @@ const VideosDashboard = () => {
         oculto: !g.activo,
         sistema: g.sistema,
         datos: g,
-        subtitulo: plural(delGrupo.length),
+        subtitulo:
+          g.novedad && delGrupo.length === 0
+            ? "Se publica cuando caduque el primer video"
+            : plural(delGrupo.length),
         videos: delGrupo,
       });
     });
@@ -792,6 +795,10 @@ const VideosDashboard = () => {
                             month: "short",
                             day: "numeric",
                           });
+                        })()}
+                        {(() => {
+                          const grupo = (gruposApi || []).find((g) => g.id === video.grupo_novedad_id);
+                          return grupo ? ` · ${grupo.titulo}` : "";
                         })()}
                         {video.precio_novedad
                           ? ` · luego ${Number(video.precio_novedad).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })}`

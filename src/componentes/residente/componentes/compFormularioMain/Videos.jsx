@@ -3,6 +3,7 @@ import { useAuth } from "../../../Context";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { FaArrowLeft } from "react-icons/fa";
 import { obtenerVideoPorId, editarVideo } from "../../../api/videosApi";
+import { gruposAdminGet } from "../../../api/videoGruposApi";
 import { iniciarSubida } from "../../../api/subidasVideoStore";
 import { MAX_UPLOAD_BYTES } from "../../../api/videoLimites";
 import SeguimientoSubidaVideo from "./SeguimientoSubidaVideo";
@@ -31,8 +32,11 @@ const FormularioVideo = () => {
     lo_mas_nuevo: esNovedadNueva,
     gratis_hasta: "",
     precio_novedad: "",
+    grupo_novedad_id: "",
+    grupo_novedad_titulo: "",
   });
   const [novedadYaDePago, setNovedadYaDePago] = useState(false);
+  const [gruposNovedad, setGruposNovedad] = useState([]);
 
   const [cargando, setCargando] = useState(false);
   const [cargandoInicial, setCargandoInicial] = useState(esModoEdicion);
@@ -79,6 +83,8 @@ const FormularioVideo = () => {
         lo_mas_nuevo: Boolean(video.lo_mas_nuevo),
         gratis_hasta: video.gratis_hasta ? String(video.gratis_hasta).slice(0, 10) : "",
         precio_novedad: video.precio_novedad != null ? String(video.precio_novedad) : "",
+        grupo_novedad_id: video.grupo_novedad_id ? String(video.grupo_novedad_id) : "",
+        grupo_novedad_titulo: "",
       });
       setNovedadYaDePago(Boolean(video.paquete_novedad_id && video.privado));
       setTieneArchivo(Boolean(video.archivo));
@@ -94,6 +100,22 @@ const FormularioVideo = () => {
       setCargandoInicial(false);
     }
   };
+
+  useEffect(() => {
+    if (!token || !formData.lo_mas_nuevo) return undefined;
+    let vivo = true;
+    gruposAdminGet(token)
+      .then((lista) => {
+        if (!vivo) return;
+        setGruposNovedad((Array.isArray(lista) ? lista : []).filter((g) => g.novedad));
+      })
+      .catch((err) => {
+        if (vivo) setError(err.message || "No se pudieron cargar los grupos");
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [token, formData.lo_mas_nuevo]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -159,8 +181,13 @@ const FormularioVideo = () => {
           setCargando(false);
           return;
         }
-        if (!(Number(formData.precio_novedad) > 0)) {
-          setError("Indica el precio que tendrá el video cuando pase esa fecha.");
+        if (!formData.grupo_novedad_id) {
+          setError("Elige el grupo al que pasará el video cuando caduque, o crea uno nuevo.");
+          setCargando(false);
+          return;
+        }
+        if (formData.grupo_novedad_id === "nuevo" && !(Number(formData.precio_novedad) > 0)) {
+          setError("Indica el precio del grupo nuevo.");
           setCargando(false);
           return;
         }
@@ -191,7 +218,13 @@ const FormularioVideo = () => {
       formDataToSend.append("lo_mas_nuevo", formData.lo_mas_nuevo.toString());
       if (formData.lo_mas_nuevo) {
         formDataToSend.append("gratis_hasta", formData.gratis_hasta);
-        formDataToSend.append("precio_novedad", String(formData.precio_novedad));
+        if (formData.grupo_novedad_id === "nuevo") {
+          formDataToSend.append("crear_grupo_novedad", "true");
+          formDataToSend.append("grupo_novedad_titulo", formData.grupo_novedad_titulo.trim());
+          formDataToSend.append("precio_novedad", String(formData.precio_novedad));
+        } else if (formData.grupo_novedad_id) {
+          formDataToSend.append("grupo_novedad_id", String(formData.grupo_novedad_id));
+        }
       }
 
       if (formData.video) {
@@ -353,11 +386,11 @@ const FormularioVideo = () => {
               <div className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
                 <p className="text-base font-medium text-gray-700">Lo más nuevo</p>
                 <p className="text-sm text-gray-500">
-                  Este video sale en la columna Lo más nuevo de B2B y se puede ver gratis hasta la fecha del calendario. Al día siguiente pasa a la sección de pago.
+                  Este video sale en la columna Lo más nuevo de B2B y se puede ver gratis hasta la fecha del calendario. Al día siguiente entra al grupo que elijas y ese grupo se vende con un solo precio.
                 </p>
                 {novedadYaDePago ? (
                   <p className="text-sm text-gray-700">
-                    Ya pasó a la sección de pago. El precio se cambia desde la pestaña Paquetes.
+                    Ya entró a su grupo de pago. El precio se cambia en la tarjeta del grupo.
                   </p>
                 ) : (
                   <>
@@ -379,23 +412,80 @@ const FormularioVideo = () => {
                     </div>
                     <div>
                       <label className="block text-base font-medium text-gray-700 mb-2">
-                        Precio después de esa fecha *
+                        Grupo al caducar *
                       </label>
-                      <input
-                        type="number"
-                        name="precio_novedad"
-                        min="1"
-                        step="0.01"
-                        value={formData.precio_novedad}
+                      <select
+                        name="grupo_novedad_id"
+                        value={formData.grupo_novedad_id}
                         onChange={handleInputChange}
-                        placeholder="499"
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         required
-                      />
+                      >
+                        <option value="">Elige un grupo</option>
+                        {gruposNovedad.map((grupo) => (
+                          <option key={grupo.id} value={String(grupo.id)}>
+                            {grupo.titulo}
+                            {grupo.precio
+                              ? ` · ${Number(grupo.precio).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })}`
+                              : ""}
+                          </option>
+                        ))}
+                        <option value="nuevo">Crear grupo nuevo</option>
+                      </select>
                       <p className="mt-2 text-sm text-gray-500">
-                        En pesos. Cuando pase la fecha, el video aparece en la sección de pago con este precio.
+                        Si eliges un grupo que ya existe, este video entra a ese grupo y se vende al precio del grupo.
                       </p>
                     </div>
+                    {formData.grupo_novedad_id && formData.grupo_novedad_id !== "nuevo" && (
+                      <p className="text-sm text-gray-700">
+                        Cuando caduque, se vende junto con ese grupo
+                        {(() => {
+                          const grupo = gruposNovedad.find((g) => String(g.id) === String(formData.grupo_novedad_id));
+                          if (!grupo?.precio) return ".";
+                          return ` por ${Number(grupo.precio).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })}.`;
+                        })()}
+                      </p>
+                    )}
+                    {formData.grupo_novedad_id === "nuevo" && (
+                      <>
+                        <div>
+                          <label className="block text-base font-medium text-gray-700 mb-2">
+                            Nombre del grupo
+                          </label>
+                          <input
+                            type="text"
+                            name="grupo_novedad_titulo"
+                            value={formData.grupo_novedad_titulo}
+                            onChange={handleInputChange}
+                            placeholder={`Grupo ${gruposNovedad.length + 1}`}
+                            maxLength={150}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          />
+                          <p className="mt-2 text-sm text-gray-500">
+                            Si lo dejas vacío, se llama Grupo {gruposNovedad.length + 1}.
+                          </p>
+                        </div>
+                        <div>
+                          <label className="block text-base font-medium text-gray-700 mb-2">
+                            Precio del grupo *
+                          </label>
+                          <input
+                            type="number"
+                            name="precio_novedad"
+                            min="1"
+                            step="0.01"
+                            value={formData.precio_novedad}
+                            onChange={handleInputChange}
+                            placeholder="499"
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            required
+                          />
+                          <p className="mt-2 text-sm text-gray-500">
+                            En pesos. Es el precio de todo el grupo, no de un solo video.
+                          </p>
+                        </div>
+                      </>
+                    )}
                   </>
                 )}
               </div>
