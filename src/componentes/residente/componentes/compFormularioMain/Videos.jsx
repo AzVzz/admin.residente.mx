@@ -27,6 +27,7 @@ const FormularioVideo = () => {
     activo: true, // Por defecto, los videos se crean como activos
     tipo: 'editorial', // Por defecto, los videos se crean como editoriales
     mandar_b2b: false,
+    pagina_principal: false,
     crisis_restaurantera: false,
     revista_digital: false,
     lo_mas_nuevo: esNovedadNueva,
@@ -78,6 +79,7 @@ const FormularioVideo = () => {
         activo: video.activo !== undefined ? video.activo : video.estado,
         tipo: video.tipo || 'editorial',
         mandar_b2b: Boolean(video.mandar_b2b),
+        pagina_principal: Boolean(video.pagina_principal),
         crisis_restaurantera: Boolean(video.crisis_restaurantera),
         revista_digital: Boolean(video.revista_digital),
         lo_mas_nuevo: Boolean(video.lo_mas_nuevo),
@@ -213,6 +215,7 @@ const FormularioVideo = () => {
       formDataToSend.append("tipo", formData.tipo);
       formDataToSend.append("estado", formData.activo.toString());
       formDataToSend.append("mandar_b2b", formData.mandar_b2b.toString());
+      formDataToSend.append("pagina_principal", formData.pagina_principal.toString());
       formDataToSend.append("crisis_restaurantera", formData.crisis_restaurantera.toString());
       formDataToSend.append("revista_digital", formData.revista_digital.toString());
       formDataToSend.append("lo_mas_nuevo", formData.lo_mas_nuevo.toString());
@@ -523,18 +526,42 @@ const FormularioVideo = () => {
               </p>
             </div>
 
-            {/* Campo para marcar el video como activo */}
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                name="activo"
-                checked={formData.activo}
-                onChange={handleInputChange}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-              />
-              <label className="ml-2 block text-base font-medium text-gray-700">
-                Marcar video como activo (visible en la página principal)
-              </label>
+            {/* Activo no publica el video: el destino se elige abajo. */}
+            <div>
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  name="activo"
+                  checked={formData.activo}
+                  onChange={handleInputChange}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                />
+                <label className="ml-2 block text-base font-medium text-gray-700">
+                  Marcar video como activo
+                </label>
+              </div>
+              <p className="mt-2 text-sm text-gray-500">
+                Activo solo guarda el video. No lo publica en la página oficial.
+              </p>
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <p className="text-base font-medium text-gray-700">Escoge dónde se muestra</p>
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  name="pagina_principal"
+                  checked={formData.pagina_principal}
+                  onChange={handleInputChange}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                />
+                <label className="ml-2 block text-base text-gray-700">
+                  Página principal
+                </label>
+              </div>
+              <p className="text-sm text-gray-500">
+                Márcalo solo si este video debe salir en la página oficial. B2B se elige en la sección de abajo.
+              </p>
             </div>
 
             <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
