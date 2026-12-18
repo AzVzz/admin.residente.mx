@@ -1038,8 +1038,15 @@ const BloqueVideo = ({ bloque, idx, total, onChange, onQuitar, onMover, onElegir
         </div>
 
         {miniatura && (
-          <img src={miniatura} alt={bloque.titulo || "Video"} className="w-full aspect-video object-cover rounded border border-gray-100 bg-black"
-            onError={(e) => { e.target.style.display = "none"; }} />
+          <div className="relative">
+            <img src={miniatura} alt={bloque.titulo || "Video"} className="w-full aspect-video object-cover rounded border border-gray-100 bg-black"
+              onError={(e) => { e.target.style.display = "none"; }} />
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/60">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+            </span>
+          </div>
         )}
 
         {abierto && (
