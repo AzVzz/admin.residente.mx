@@ -15,7 +15,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "mapa": "node scripts/generar-mapa-dashboard.mjs",
+    "test:mapa": "node --test src/utils/buscarEnMapa.test.js"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
