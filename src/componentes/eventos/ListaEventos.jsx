@@ -5,7 +5,8 @@ import { restaurantesBasicosGet } from "../api/restaurantesBasicosGet.js";
 import { FaTrash, FaCalendarAlt, FaUserTag } from "react-icons/fa";
 import { useAuth } from "../Context";
 
-const ListaEventos = () => {
+// onNuevo (opcional): cuando la lista va dentro del dashboard, «+ Agregar Evento» abre el formulario ahí mismo.
+const ListaEventos = ({ onNuevo }) => {
   const { usuario, token } = useAuth();
   const [eventos, setEventos] = useState([]);
   const [total, setTotal] = useState(0);
@@ -270,12 +271,22 @@ const ListaEventos = () => {
           Mis Eventos
           {total > 0 && <span className="ml-2 text-sm font-normal text-gray-500">({total} total)</span>}
         </h2>
-        <Link
-          to="/evento"
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium shadow-sm flex items-center gap-2"
-        >
-          <span className="text-xl">+</span> Agregar Evento
-        </Link>
+        {onNuevo ? (
+          <button
+            type="button"
+            onClick={onNuevo}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium shadow-sm flex items-center gap-2 cursor-pointer"
+          >
+            <span className="text-xl">+</span> Agregar Evento
+          </button>
+        ) : (
+          <Link
+            to="/evento"
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium shadow-sm flex items-center gap-2"
+          >
+            <span className="text-xl">+</span> Agregar Evento
+          </Link>
+        )}
       </div>
 
       {/* Filtros */}

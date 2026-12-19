@@ -23,7 +23,7 @@ export default function ChatbotPanel() {
   return (
     <div className="w-full">
       {/* Navegación por pestañas */}
-      <div className="max-w-[1080px] mx-auto px-4 pt-6">
+      <div className="max-w-dashboard mx-auto px-4 pt-6">
         <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
           {TABS.map((t) => (
             <button

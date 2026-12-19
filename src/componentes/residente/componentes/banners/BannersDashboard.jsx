@@ -51,7 +51,7 @@ const BannersDashboard = () => {
   };
 
   return (
-    <div className="max-w-[1080px] mx-auto py-8 px-4">
+    <div className="max-w-dashboard mx-auto py-8 px-4">
       <h1 className="text-2xl font-bold mb-6">Gestion de Banners</h1>
 
       {compraMsg && (

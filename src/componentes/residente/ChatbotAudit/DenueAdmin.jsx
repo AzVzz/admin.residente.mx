@@ -424,5 +424,5 @@ export default function DenueAdmin({ isEmbedded = false }) {
   );
 
   if (isEmbedded) return inner;
-  return <div className="max-w-[1080px] mx-auto py-8 px-4">{inner}</div>;
+  return <div className="max-w-dashboard mx-auto py-8 px-4">{inner}</div>;
 }

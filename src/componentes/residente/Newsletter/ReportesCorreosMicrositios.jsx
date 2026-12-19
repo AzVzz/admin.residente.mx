@@ -305,7 +305,7 @@ const ReportesCorreosMicrositios = () => {
   };
 
   return (
-    <div className="max-w-[1080px] mx-auto py-8 px-3">
+    <div className="max-w-dashboard mx-auto py-8 px-3">
       {/* Encabezado */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
         <div>

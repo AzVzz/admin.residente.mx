@@ -6,7 +6,7 @@ const BannerRecuperacion = ({ borrador, onRecuperar, onDescartar }) => {
   if (!borrador) return null;
 
   return (
-    <div className="max-w-[1080px] mx-auto mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
+    <div className="max-w-dashboard mx-auto mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-start gap-2">
           <svg

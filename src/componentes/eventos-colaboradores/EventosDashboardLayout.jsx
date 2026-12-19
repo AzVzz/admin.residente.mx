@@ -46,7 +46,7 @@ const EventosDashboardLayout = () => {
   );
 
   return (
-    <div className={`${enFormulario ? "max-w-[1400px]" : "max-w-[1080px]"} mx-auto`}>
+    <div className={`${enFormulario ? "max-w-[1400px]" : "max-w-dashboard"} mx-auto`}>
       {/* Barra superior fija */}
       <div className="sticky top-0 z-30 bg-[#dcdcdc]/95 backdrop-blur border-b border-gray-300 py-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <div className="flex items-center">

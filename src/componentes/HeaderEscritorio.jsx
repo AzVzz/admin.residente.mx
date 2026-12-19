@@ -418,11 +418,10 @@ const HeaderEscritorio = ({ banner = null, perfil, oscuro = false }) => {
   const topNaturalRef = useRef(0);
   const altoNaturalRef = useRef(0);
 
-  // En el dashboard de videos el header NO se queda fijo al hacer scroll.
+  // En el dashboard (todas sus secciones) y en el de videos el header NO se queda fijo al hacer scroll.
   const sinFijo =
     location.pathname === "/videosDashboard" ||
-    (location.pathname === "/dashboard" &&
-      new URLSearchParams(location.search).get("vista") === "videos");
+    location.pathname === "/dashboard";
   const sinFijoRef = useRef(sinFijo);
   sinFijoRef.current = sinFijo;
 

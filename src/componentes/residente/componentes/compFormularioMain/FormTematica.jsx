@@ -87,7 +87,7 @@ const FormTematica = () => {
   if (isLoading) return <div className="py-10 text-center text-gray-500">Cargando…</div>;
 
   return (
-    <div className="max-w-[1080px] mx-auto py-8 px-4">
+    <div className="max-w-dashboard mx-auto py-8 px-4">
       <h1 className="text-3xl font-bold mb-6">
         {esEdicion ? "Editar Temática" : "Nueva Temática"}
       </h1>

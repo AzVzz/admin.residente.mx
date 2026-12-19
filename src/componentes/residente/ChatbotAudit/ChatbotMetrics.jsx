@@ -83,7 +83,7 @@ export default function ChatbotMetrics() {
   const g = metrics?.globales || {};
 
   return (
-    <div className="max-w-[1080px] mx-auto py-8 px-4">
+    <div className="max-w-dashboard mx-auto py-8 px-4">
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <h1 className="text-2xl font-bold">Métricas del chatbot</h1>
         <div className="flex gap-2 items-center text-xs">

@@ -20,7 +20,8 @@ const ticketToPngOptions = {
   skipFonts: true,
 };
 
-const EventoMain = () => {
+// onGuardado (opcional): dentro del dashboard, al guardar vuelve a la lista de eventos de ahí mismo.
+const EventoMain = ({ onGuardado }) => {
   const { usuario, token } = useAuth();
   const navigate = useNavigate();
 
@@ -259,7 +260,7 @@ const EventoMain = () => {
       console.log("✅ Evento creado:", response);
 
       setSaveSuccess(true);
-      setTimeout(() => navigate("/dashboardeventos"), 1000);
+      setTimeout(() => (onGuardado ? onGuardado() : navigate("/dashboardeventos")), 1000);
     } catch (error) {
       console.error("Error al guardar evento:", error);
       setSaveError(error.message || "Error al guardar el evento");

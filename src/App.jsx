@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation, useParams, Navigate } from "react-router-dom";
+import { Routes, Route, Link, useLocation, useParams, Navigate } from "react-router-dom";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Suspense, lazy } from "react";
 
@@ -920,7 +920,7 @@ function App() {
               <Route
                 path="/dashboard"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="mx-auto">
                     <ListaNotas />
                   </div>
                 }
@@ -939,7 +939,7 @@ function App() {
                 path="/dashboard-cliente/nueva"
                 element={
                   <ClienteMediaRoute>
-                    <div className="max-w-[1080px] mx-auto px-4 py-6">
+                    <div className="max-w-dashboard mx-auto px-4 py-6">
                       <FormMainResidente />
                     </div>
                   </ClienteMediaRoute>
@@ -949,7 +949,7 @@ function App() {
                 path="/dashboard-cliente/editar/:id"
                 element={
                   <ClienteMediaRoute>
-                    <div className="max-w-[1080px] mx-auto px-4 py-6">
+                    <div className="max-w-dashboard mx-auto px-4 py-6">
                       <FormMainResidente />
                     </div>
                   </ClienteMediaRoute>
@@ -960,7 +960,7 @@ function App() {
               <Route
                 path="/dashboard/recuperacion"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="max-w-dashboard mx-auto">
                     <ListaBorradores />
                   </div>
                 }
@@ -970,7 +970,7 @@ function App() {
               <Route
                 path="dashboard/nota/nueva"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="max-w-dashboard mx-auto">
                     <FormMainResidente />
                   </div>
                 }
@@ -980,7 +980,7 @@ function App() {
               <Route
                 path="dashboard/nota/editar/:id"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="max-w-dashboard mx-auto">
                     <FormMainResidente />
                   </div>
                 }
@@ -990,7 +990,7 @@ function App() {
               <Route
                 path="dashboard/receta/nueva"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="max-w-dashboard mx-auto">
                     <FormularioReceta />
                   </div>
                 }
@@ -1000,7 +1000,7 @@ function App() {
               <Route
                 path="dashboard/receta/editar/:id"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="max-w-dashboard mx-auto">
                     <FormularioReceta />
                   </div>
                 }
@@ -1041,7 +1041,7 @@ function App() {
               <Route
                 path="/videosDashboard"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="max-w-dashboard mx-auto">
                     <VideosDashboard />
                   </div>
                 }
@@ -1176,7 +1176,7 @@ function App() {
               <Route
                 path="/dashboardtickets"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="max-w-dashboard mx-auto">
                     <ListaTickets />
                   </div>
                 }
@@ -1197,7 +1197,7 @@ function App() {
               <Route
                 path="/dashboardeventos"
                 element={
-                  <div className="max-w-[1080px] mx-auto">
+                  <div className="max-w-dashboard mx-auto">
                     <ListaEventos />
                   </div>
                 }
@@ -1327,7 +1327,17 @@ function App() {
                   : ""
               }
             >
-              <FooterPrincipal />
+              {location.pathname === "/dashboard" ? (
+                // Dashboard de administración: sin el footer grande, solo copyright y términos.
+                <p className="mx-auto max-w-dashboard px-4 py-6 text-center font-roman text-xs text-black">
+                  © {new Date().getFullYear()} Residente Restaurante Media |{" "}
+                  <Link to="/terminos-y-condiciones" className="underline">
+                    Términos y condiciones
+                  </Link>
+                </p>
+              ) : (
+                <FooterPrincipal />
+              )}
             </footer>
           )}
       </div>

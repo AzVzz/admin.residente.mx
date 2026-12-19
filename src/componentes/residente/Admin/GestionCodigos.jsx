@@ -198,7 +198,7 @@ const GestionCodigos = () => {
   };
 
   return (
-    <div className="max-w-[1080px] mx-auto py-10 px-4">
+    <div className="max-w-dashboard mx-auto py-10 px-4">
       <h1 className="text-3xl font-bold mb-6">Gestión de Códigos de Acceso</h1>
 
       {/* Formulario de Creación */}

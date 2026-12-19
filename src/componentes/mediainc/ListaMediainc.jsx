@@ -80,7 +80,7 @@ const ListaMediainc = () => {
   };
 
   return (
-    <div className="max-w-[1080px] mx-auto py-8">
+    <div className="max-w-dashboard mx-auto py-8">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-900">
           Mediainc Proyectos ({proyectos.length})

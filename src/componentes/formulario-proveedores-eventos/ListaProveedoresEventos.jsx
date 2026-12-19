@@ -80,7 +80,7 @@ export default function ListaProveedoresEventos() {
   };
 
   return (
-    <div className="max-w-[1080px] mx-auto px-4 py-8">
+    <div className="max-w-dashboard mx-auto px-4 py-8">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
         <div>
           <p className="text-xs uppercase tracking-wide text-neutral-500">

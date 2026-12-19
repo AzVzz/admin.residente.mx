@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense, useCallback } from "react";
+import { useEffect, useState, useRef, lazy, Suspense, useCallback, cloneElement, isValidElement } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../../../Context";
 import {
@@ -10,7 +10,7 @@ import {
 import { notasTodasGet } from "../../../api/notasCompletasGet";
 import { notaDelete } from "../../../api/notaDelete";
 import { restaurantesBasicosGet } from "../../../api/restaurantesBasicosGet";
-import { FaUser, FaStore, FaStar, FaMagnifyingGlass, FaCalendarDays, FaChartLine, FaEllipsis } from "react-icons/fa6";
+import { FaUser, FaStore, FaStar, FaMagnifyingGlass, FaCalendarDays, FaChartLine, FaEllipsis, FaHouse } from "react-icons/fa6";
 import ResponsiveImg from "../../../ResponsiveImg";
 import SinNotas from "./componentesListaNotas/SinNotas";
 import ErrorNotas from "./componentesListaNotas/ErrorNotas";
@@ -25,7 +25,6 @@ import { GoNote } from "react-icons/go";
 import { IoNewspaper, IoStorefront, IoStatsChart } from "react-icons/io5";
 import { FaTicketSimple } from "react-icons/fa6";
 import { RiStickyNoteFill } from "react-icons/ri";
-import { LuUnderline } from "react-icons/lu";
 import { MdAdminPanelSettings, MdEmail, MdCampaign } from "react-icons/md"; // Added icon for admin codes
 import MenuIcon from "@mui/icons-material/Menu";
 import Button from "@mui/material/Button";
@@ -40,6 +39,8 @@ import FiltroAutor from "./FiltroAutor";
 import FiltroFechas from "./FiltroFechas";
 import FiltroVistas from "./FiltroVistas";
 import SearchNotasLocal from "./SearchNotasLocal";
+import DashboardSidebar from "./DashboardSidebar";
+import AyudaDashboard from "./AyudaDashboard";
 import SelectorMarcasNotas, { MARCAS_NOTAS_IDS } from "./SelectorMarcasNotas";
 
 const PreguntasSemanales = lazy(() => import("./componentesPrincipales/PreguntasSemanales.jsx"));
@@ -49,7 +50,6 @@ const VideosDashboard = lazy(() => import("./VideosDashboard.jsx"));
 const FormNewsletter = lazy(() => import("./FormNewsletter.jsx"));
 const InfografiaForm = lazy(() => import("../../infografia/InfografiaForm.jsx"));
 const ComunidadAutores = lazy(() => import("../../Comunidad/ComunidadAutores.jsx"));
-const ListaNotasUanl = lazy(() => import("./ListaNotasUanl.jsx"));
 const ListaNotasUsuarios = lazy(() => import("./ListaNotasUsuarios.jsx"));
 const ListaTickets = lazy(() => import("./ListaTickets"));
 const FormularioReceta = lazy(() => import("./FormularioReceta"));
@@ -72,6 +72,8 @@ const ListaMediainc = lazy(() => import("../../../mediainc/ListaMediainc.jsx"));
 const TematicasDashboard = lazy(() => import("./TematicasDashboard.jsx"));
 const CentroNoticiasDashboard = lazy(() => import("./CentroNoticiasDashboard.jsx"));
 const CentroEntrevistasDashboard = lazy(() => import("./CentroEntrevistasDashboard.jsx"));
+const ListaEventos = lazy(() => import("../../../eventos/ListaEventos.jsx"));
+const EventoMain = lazy(() => import("../../../eventos/EventoMain.jsx"));
 const ListaEventosColaboradores = lazy(() =>
   import("../../../eventos-colaboradores/ListaEventosColaboradores.jsx"),
 );
@@ -128,14 +130,12 @@ const CLAVES_MICROSITIOS = ["proveedores_eventos", "mis_restaurantes", "restaura
 const CLAVES_AGENDA = ["eventos_vc"];
 const CLAVES_DESCUENTOS = ["cupones"];
 const CLAVES_REVISTA = ["tematicas", "revista_vc"];
+// Noticias y Entrevistas (lo que llega de clientes) viven en "Contenidos de clientes".
+const CLAVES_CONTENIDOS_CLIENTES = ["centro", "entrevistas"];
 const CLAVES_OTROS = [
-  "centro",
-  "entrevistas",
   "banners",
   "subidor",
   "videos",
-  "uanl",
-  "eventos",
   "ednl",
   "buscador",
   "descargas_b2c",
@@ -153,6 +153,12 @@ const ListaNotas = () => {
   const [eliminando, setEliminando] = useState(null);
   const [carouselIndex, setCarouselIndex] = useState(0);
   // Al entrar al dashboard se abre General, vacío. La sección elegida se recuerda solo en esta pestaña.
+  // Vista que corresponde a una URL sin ?vista= (depende solo del rol).
+  const vistaSinUrl = () => {
+    if (usuario?.rol === "vendedor" || usuario?.rol === "b2b") return "mis_restaurantes";
+    if (usuario?.rol === "colaborador") return "notas";
+    return "general";
+  };
   const getDefaultView = () => {
     if (usuario?.rol === "vendedor" || usuario?.rol === "b2b") return "mis_restaurantes";
     if (usuario?.rol === "colaborador") return "notas";
@@ -165,7 +171,28 @@ const ListaNotas = () => {
     return "general";
   };
 
-  const [vistaActiva, setVistaActivaInternal] = useState(getDefaultView());
+  // La URL (?vista=) manda: así los enlaces y los botones atrás/adelante del navegador funcionan.
+  const [vistaActiva, setVistaActivaInternal] = useState(() => searchParams.get("vista") || getDefaultView());
+
+  // Switch del header: v2 (menú lateral) activado por defecto; v1 = tarjetas + Volver
+  const [menuV2, setMenuV2] = useState(() => {
+    try {
+      return localStorage.getItem("dashboard_menu_v2") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const alternarMenuV2 = () => {
+    setMenuV2((actual) => {
+      const nuevo = !actual;
+      try {
+        localStorage.setItem("dashboard_menu_v2", nuevo ? "1" : "0");
+      } catch {
+        /* sin localStorage: solo se pierde la preferencia */
+      }
+      return nuevo;
+    });
+  };
 
   // Actualizar vista si cambia el usuario (por si el login se completa después del mount)
   useEffect(() => {
@@ -174,20 +201,49 @@ const ListaNotas = () => {
     }
   }, [usuario, searchParams]);
 
-  // Función para cambiar vistaActiva y actualizar URL
-  const setVistaActiva = (vista) => {
-    setVistaActivaInternal(vista);
+  // Cambia la sección en pantalla y la recuerda en esta pestaña (sin tocar la URL)
+  const aplicarVista = (vista) => {
+    setVistaActivaInternal(vista || "general");
     try {
       if (!vista || vista === "general") sessionStorage.removeItem("residente_dashboard_vista");
       else sessionStorage.setItem("residente_dashboard_vista", vista);
     } catch {
       /* sessionStorage no disponible */
     }
+  };
+  // Función para cambiar vistaActiva y actualizar URL.
+  // Un clic del usuario añade una entrada al historial (así funciona "atrás");
+  // las redirecciones automáticas usan { replace: true } para no atrapar al usuario.
+  const setVistaActiva = (vista, { replace } = {}) => {
+    aplicarVista(vista);
+    // Pasar de una sección a otra (pestañas, botones, menú lateral) reemplaza la entrada del historial:
+    // "atrás" lleva al inicio del dashboard (tarjetas / Home), no a la sección anterior.
+    if (replace === undefined) replace = vistaActiva !== "general" && !!vista && vista !== "general";
     const newParams = new URLSearchParams(searchParams);
     if (!vista || vista === "general") newParams.delete("vista");
     else newParams.set("vista", vista);
-    setSearchParams(newParams);
+    setSearchParams(newParams, { replace });
   };
+
+  // Botones atrás/adelante del navegador: cuando ?vista= cambia en la URL, la pantalla lo sigue.
+  const ultimaVistaUrl = useRef(searchParams.get("vista"));
+  useEffect(() => {
+    const v = searchParams.get("vista");
+    if (v === ultimaVistaUrl.current) return;
+    ultimaVistaUrl.current = v;
+    aplicarVista(v || vistaSinUrl());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  // Si la sección vino de lo recordado en la pestaña, la URL la refleja (sin añadir entrada al historial).
+  useEffect(() => {
+    if (!searchParams.get("vista") && vistaActiva !== vistaSinUrl()) {
+      const newParams = new URLSearchParams(searchParams);
+      newParams.set("vista", vistaActiva);
+      setSearchParams(newParams, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [estado, setEstado] = useState("");
   const [tipoCliente, setTipoCliente] = useState("");
   const [formatoNota, setFormatoNota] = useState("");
@@ -262,6 +318,22 @@ const ListaNotas = () => {
     return MARCAS_NOTAS_IDS.includes(m) ? m : "comer";
   };
   const [marcaNotas, setMarcaNotasInternal] = useState(marcaInicial);
+
+  // Atrás/adelante del navegador: marca y página de Notas también siguen a la URL.
+  const ultimaMarcaUrl = useRef(searchParams.get("marca"));
+  const ultimaPaginaUrl = useRef(searchParams.get("pageNotas"));
+  useEffect(() => {
+    const m = searchParams.get("marca");
+    if (m !== ultimaMarcaUrl.current) {
+      ultimaMarcaUrl.current = m;
+      setMarcaNotasInternal(MARCAS_NOTAS_IDS.includes(m) ? m : "comer");
+    }
+    const pagina = searchParams.get("pageNotas");
+    if (pagina !== ultimaPaginaUrl.current) {
+      ultimaPaginaUrl.current = pagina;
+      setPaginaActualInternal(parseInt(pagina) || 1);
+    }
+  }, [searchParams]);
 
   const setMarcaNotas = useCallback(
     (marca) => {
@@ -679,7 +751,7 @@ const ListaNotas = () => {
 
     const esSuperAdminLocal = !!usuario?.es_superadmin;
     if (VISTAS_SUPERADMIN.includes(vistaActiva) && !esSuperAdminLocal) {
-      setVistaActiva("notas");
+      setVistaActiva("notas", { replace: true });
       return;
     }
 
@@ -690,23 +762,23 @@ const ListaNotas = () => {
       // Si no tiene permiso para notas y está en notas, redirigir a recetas (si tiene permiso)
       if (vistaActiva === "notas" && !permisosInvitado.permiso_notas) {
         if (permisosInvitado.permiso_recetas) {
-          setVistaActiva("recetas");
+          setVistaActiva("recetas", { replace: true });
         }
         return;
       }
       // Si no tiene permiso para recetas y está en recetas, redirigir a notas (si tiene permiso)
       if (vistaActiva === "recetas" && !permisosInvitado.permiso_recetas) {
         if (permisosInvitado.permiso_notas) {
-          setVistaActiva("notas");
+          setVistaActiva("notas", { replace: true });
         }
         return;
       }
       // Si está en una vista que no es notas ni recetas, redirigir a la primera permitida
       if (vistaActiva !== "notas" && vistaActiva !== "recetas") {
         if (permisosInvitado.permiso_notas) {
-          setVistaActiva("notas");
+          setVistaActiva("notas", { replace: true });
         } else if (permisosInvitado.permiso_recetas) {
-          setVistaActiva("recetas");
+          setVistaActiva("recetas", { replace: true });
         }
       }
       return;
@@ -715,6 +787,11 @@ const ListaNotas = () => {
     // Editorial (precios dinámicos): permitido a vendedor y residente
     const rolLc = usuario?.rol?.toLowerCase();
     if (vistaActiva === "vetados" && (rolLc === "vendedor" || rolLc === "residente")) {
+      return;
+    }
+
+    // Eventos (dashboard y formulario): permitido a residente
+    if ((vistaActiva === "eventos_dashboard" || vistaActiva === "evento_nuevo") && rolLc === "residente") {
       return;
     }
 
@@ -758,9 +835,9 @@ const ListaNotas = () => {
       // Si el cliente intenta acceder a una vista restringida, redirigir a "notas"
       if (usuario?.rol?.toLowerCase() === 'vendedor') {
         if (esSuperAdminLocal && (vistaActiva === "todob2b" || vistaActiva === "usuarios_b2b")) return;
-        setVistaActiva("mis_restaurantes");
+        setVistaActiva("mis_restaurantes", { replace: true });
       } else {
-        setVistaActiva("notas");
+        setVistaActiva("notas", { replace: true });
       }
     }
   }, [vistaActiva, usuario, permisosInvitado]);
@@ -842,6 +919,7 @@ const ListaNotas = () => {
       icon: <FaUpload className="mr-2" />,
     },
     { key: "videos", label: "Videos", icon: <IoMdPlay className="mr-2" /> },
+    { key: "productos_videos", label: "Videos", icon: <IoMdPlay className="mr-2" /> },
     {
       key: "newsletter",
       label: "Newsletter",
@@ -857,7 +935,6 @@ const ListaNotas = () => {
       label: "Comunidad",
       icon: <FaUser className="mr-2" />,
     },
-    { key: "uanl", label: "UANL", icon: <LuUnderline className="mr-2" /> },
     { key: "usuarios", label: "Usuarios", icon: <FaUser className="mr-2" /> },
     {
       key: "cupones",
@@ -895,6 +972,9 @@ const ListaNotas = () => {
       label: "Mis Restaurantes",
       icon: <FaStore className="mr-2" />,
     },
+    // Eventos y cursos/talleres: antes eran páginas sueltas (/dashboardeventos y /evento) sin botón en el menú.
+    { key: "eventos_dashboard", label: "Dashboard Eventos", icon: <FaCalendarDays className="mr-2" /> },
+    { key: "evento_nuevo", label: "Crear Evento", icon: <FaTicketSimple className="mr-2" /> },
     { key: "ednl", label: "EDNL", icon: <FaStar className="mr-2" /> },
     {
       key: "codigos_admin",
@@ -998,6 +1078,8 @@ const ListaNotas = () => {
         (option.key === "proveedores_eventos" &&
           (esResidente || usuario?.rol === "colaborador_eventos")) ||
         (esResidente && option.key === "restaurante_link") ||
+        (usuario?.rol === "residente" && option.key === "eventos_dashboard") ||
+        (usuario?.rol === "residente" && option.key === "evento_nuevo") ||
         (usuario?.rol === "residente" && option.key === "ednl") ||
         (usuario?.rol === "residente" && option.key === "codigos_admin") ||
         (usuario?.rol === "residente" && option.key === "buscador") ||
@@ -1013,15 +1095,14 @@ const ListaNotas = () => {
     })
   ).filter((option) =>
     VISTAS_SUPERADMIN.includes(option.key) ? esSuperAdmin : true
+  ).filter((option) =>
+    // El formulario de evento solo lo abren residente, b2b y vendedor (así lo valida EventoMain).
+    option.key === "evento_nuevo" ? ["residente", "b2b", "vendedor"].includes(usuario?.rol?.toLowerCase()) : true
   );
 
   const CLAVES_METRICAS = [
-    "metricas_b2b",
     "banners_clientes",
-    "codigos_admin",
     "usuarios_b2b",
-    "usuarios",
-    "comunidad",
     "citas_b2b",
     "todob2b",
     "vetados",
@@ -1040,6 +1121,15 @@ const ListaNotas = () => {
     if (
       option.key === "notas" ||
       option.key === "correos" ||
+      // "Comunidad" es un botón propio de Contenidos editoriales (ya no va dentro de Métricas).
+      option.key === "comunidad" ||
+      // Videos de "Productos digitales" tiene su propio grupo.
+      option.key === "productos_videos" ||
+      // Eventos: botones propios de Contenidos editoriales.
+      option.key === "eventos_dashboard" ||
+      option.key === "evento_nuevo" ||
+      // "Gestión de usuarios" (key usuarios) es un botón propio de Programadores.
+      option.key === "usuarios" ||
       CLAVES_METRICAS.includes(option.key) ||
       CLAVES_MICROSITIOS.includes(option.key) ||
       CLAVES_AGENDA.includes(option.key) ||
@@ -1051,7 +1141,15 @@ const ListaNotas = () => {
       option.key === "chatbot" ||
       option.key === "infografias" ||
       CLAVES_REVISTA.includes(option.key) ||
-      (muestraGeneral && CLAVES_OTROS.includes(option.key))
+      (muestraGeneral && CLAVES_OTROS.includes(option.key)) ||
+      // "Vivir y Convivir" ya está en Notas (selector de marca), Agenda, Micrositios y Revista digital.
+      // Solo se conserva para quien no ve la pantalla general (vendedor).
+      (muestraGeneral && option.key === "eventos") ||
+      // "Códigos" vive en Servicio al cliente (botón propio, ya no dentro de Métricas).
+      (muestraGeneral && option.key === "codigos_admin") ||
+      // "Retorno de inversión" (antes Métricas B2B) es un botón propio de Servicio al cliente.
+      (muestraGeneral && option.key === "metricas_b2b") ||
+      (muestraGeneral && CLAVES_CONTENIDOS_CLIENTES.includes(option.key))
     ) continue;
     menuVisible.push(option);
   }
@@ -1222,6 +1320,100 @@ const ListaNotas = () => {
     handleMenuClose();
   };
 
+  // ===== Menú v2 (lateral): solo reacomoda los mismos botones de v1; el interior no cambia =====
+  // Solo el equipo interno (permisos "todos" o rol residente) puede usarlo.
+  const esInterno = esAdmin || esResidente;
+  const puedeElegirMenu = esInterno && muestraGeneral;
+  const mostrarSidebar = puedeElegirMenu && menuV2;
+
+  const tarjeta = (key, label) => {
+    const t = seccionesInicio.find((item) => item.key === key);
+    return t ? { ...t, label: label || t.label } : null;
+  };
+  const deOpcion = (key, label, descripcion) => {
+    const option = menuOptions.find((item) => item.key === key);
+    if (!option) return null;
+    return {
+      key: option.key,
+      label: label || option.label,
+      descripcion,
+      icon: option.icon,
+      activa: vistaActiva === option.key,
+      onClick: () => abrirOpcionMenu(option),
+    };
+  };
+  const PROMOVIDAS = ["videos", "eventos_dashboard", "evento_nuevo", "comunidad", "mediainc", "subidor", "banners", "descargas_b2c", "ednl", "buscador"];
+  // Mismos grupos para v2 (menú lateral) y v1 (pantalla de tarjetas)
+  const gruposMenu = muestraGeneral
+    ? [
+        {
+          titulo: "Contenidos editoriales",
+          // Aquí la descripción no se ve fija: aparece al dejar el cursor un momento sobre el botón.
+          descripcionEnHover: true,
+          items: [
+            tarjeta("notas", "Noticias / Ideas / PACKS"),
+            tarjeta("tematicas", "Revista digital"),
+            tarjeta("newsletter"),
+            tarjeta("agenda"),
+            deOpcion("eventos_dashboard"),
+            deOpcion("evento_nuevo"),
+            deOpcion("videos", "Videos editoriales", "Revista digital / Comer&Beber"),
+            deOpcion("comunidad"),
+            deOpcion("mediainc", "MediaInc"),
+            tarjeta("infografias"),
+            deOpcion("descargas_b2c"),
+            tarjeta("recetas"),
+            deOpcion("buscador"),
+          ],
+        },
+        {
+          titulo: "Contenidos de clientes",
+          items: [
+            tarjeta("micrositios"),
+            deOpcion("entrevistas", "Entrevistas", "Entrevistas de los clientes creadas desde su dashboard"),
+            deOpcion("centro", "Noticias", "Notas de los clientes creadas desde su dashboard"),
+            tarjeta("descuentos"),
+          ],
+        },
+        {
+          titulo: "Servicio al cliente",
+          items: [
+            deOpcion("metricas_b2b", "Retorno de inversión"),
+            tarjeta("metricas"),
+            tarjeta("correos"),
+            deOpcion("codigos_admin", "Códigos"),
+            tarjeta("chatbot"),
+            deOpcion("ednl"),
+          ],
+        },
+        {
+          titulo: "Productos digitales",
+          items: [deOpcion("banners", "Banner tienda"), deOpcion("productos_videos", "Videotienda")],
+        },
+        { titulo: "Programadores", items: [deOpcion("subidor"), deOpcion("usuarios", "Gestión de usuarios")] },
+        {
+          titulo: "Otros",
+          items: [
+            ...CLAVES_OTROS.filter((key) => !PROMOVIDAS.includes(key)).map((key) => deOpcion(key)),
+            ...menuVisible
+              .filter((option) => !PROMOVIDAS.includes(option.key))
+              .map((option) => deOpcion(option.key)),
+          ],
+        },
+      ]
+        .map((grupo) => {
+          // Sin repetidos ni opciones que este usuario no puede ver
+          const vistos = new Set();
+          const items = grupo.items.filter((item) => {
+            if (!item || vistos.has(item.key)) return false;
+            vistos.add(item.key);
+            return true;
+          });
+          return { ...grupo, items };
+        })
+        .filter((grupo) => grupo.items.length > 0)
+    : [];
+
   // Vivir carga su propio listado; no bloquear toda la pantalla con skeleton/error de /notas/todas.
   if (cargando && marcaNotas !== "vivir" && vistaActiva === "notas") {
     // Skeleton grid: muestra el shell del layout sin esperar datos. Reduce
@@ -1262,7 +1454,11 @@ const ListaNotas = () => {
   }
 
   return (
-    <div className="space-y-6 py-5">
+    <div
+      className={`mx-auto max-w-dashboard space-y-6 py-5 ${
+        mostrarSidebar ? "w-[calc(100%_-_2rem)]" : "w-full"
+      }`}
+    >
       {/* Popup de credenciales para nuevos usuarios - usando Portal */}
       {credencialesNuevas && createPortal(
         <>
@@ -1344,6 +1540,25 @@ const ListaNotas = () => {
 
           {usuario && (
             <div className="flex items-center gap-5">
+              {/* Switch de versión del menú: solo equipo interno */}
+              {puedeElegirMenu && (
+                <label
+                  className="flex items-center gap-2 cursor-pointer select-none"
+                  title={menuV2 ? "Menú v2 (lateral). Desactívalo para volver al menú v1 (tarjetas)" : "Menú v1 (tarjetas). Actívalo para usar el menú v2"}
+                >
+                  <span className="text-sm font-bold text-black font-roman">
+                    Menú {menuV2 ? "v2" : "v1"}
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={menuV2}
+                    onChange={alternarMenuV2}
+                    className="sr-only peer"
+                  />
+                  <span className="relative w-11 h-6 rounded-full bg-gray-400 transition peer-checked:bg-black peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-black after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+                </label>
+              )}
               {/* Botón Editar Perfil - para colaboradores */}
               {usuario.rol?.toLowerCase() === "colaborador" && (
                 <button
@@ -1381,8 +1596,19 @@ const ListaNotas = () => {
           )}
         </div>
 
+        {/* Buscador «¿Cómo hago…?»: responde con el mapa del dashboard (data/mapaDashboard.js) */}
+        {menuOptions.length > 0 && (
+          <AyudaDashboard
+            opcionesDisponibles={menuOptions.map((option) => option.key)}
+            rol={usuario?.rol?.toLowerCase()}
+            permisos={usuario?.permisos}
+            onAbrirVista={(clave) => (clave === "general" ? setVistaActiva("general") : abrirOpcionMenu({ key: clave }))}
+            onIrARuta={(ruta) => navigate(ruta)}
+          />
+        )}
+
         {/* Menú de pestañas - Solo mostrar si hay más de 1 opción */}
-        {usuario?.rol !== "colaborador" && menuVisible.length > 0 && (
+        {usuario?.rol !== "colaborador" && menuVisible.length > 0 && !mostrarSidebar && (
           <div className="flex justify-start items-center gap-3 py-2 rounded-md">
             <Button
               aria-controls={open ? "fade-menu" : undefined}
@@ -1480,7 +1706,20 @@ const ListaNotas = () => {
           </div>
         )}
       </div>
-      {usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b" && vistaActiva !== "general" && (
+      <div className={mostrarSidebar ? "flex flex-col lg:flex-row gap-6 items-start" : "contents"}>
+        {mostrarSidebar && (
+          <DashboardSidebar
+            grupos={gruposMenu}
+            inicio={{
+              label: "Home",
+              icon: <FaHouse />,
+              activa: vistaActiva === "general",
+              onClick: () => setVistaActiva("general"),
+            }}
+          />
+        )}
+        <div className={mostrarSidebar ? "flex-1 min-w-0 w-full space-y-6" : "contents"}>
+      {usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b" && vistaActiva !== "general" && !mostrarSidebar && (
         <div>
           <button
             type="button"
@@ -1495,22 +1734,43 @@ const ListaNotas = () => {
       <div>
         {vistaActiva === "general" && (
           <section aria-label="Secciones">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {seccionesInicio.filter((item) => item.key !== "general").map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={item.onClick}
-                  className="group flex items-center gap-4 rounded-2xl bg-white px-5 py-5 text-left shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-blue-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
-                >
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#fff200] text-black">
-                    {item.icon}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xl font-semibold text-gray-900">{item.label}</span>
-                    <span className="mt-0.5 block text-sm text-gray-500">{item.descripcion}</span>
-                  </span>
-                </button>
+            <div className="space-y-8">
+              {gruposMenu.map((grupo) => (
+                <div key={grupo.titulo}>
+                  <h2 className="mb-3 inline-block w-fit text-[20px] uppercase leading-[1] tracking-[-0.02em] text-black">
+                    <span className="mt-0.5 inline-block font-grotesk" style={{ transform: "skewX(-15deg)" }}>
+                      {grupo.titulo}
+                    </span>
+                  </h2>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {grupo.items.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={item.onClick}
+                        className="group relative hover:z-20 focus-visible:z-20 flex items-center gap-4 rounded-2xl bg-white px-5 py-5 text-left shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-blue-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+                      >
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#fff200] text-black">
+                          {isValidElement(item.icon) && cloneElement(item.icon, { className: "text-lg" })}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xl font-semibold uppercase text-gray-900">{item.label}</span>
+                          {item.descripcion && !grupo.descripcionEnHover && (
+                            <span className="mt-0.5 block font-roman text-sm text-black">{item.descripcion}</span>
+                          )}
+                        </span>
+                        {item.descripcion && grupo.descripcionEnHover && (
+                          <span
+                            role="tooltip"
+                            className="pointer-events-none absolute left-3 right-3 top-full z-30 mt-1 rounded-xl bg-white px-4 py-2.5 font-roman text-sm text-black opacity-0 shadow-lg ring-1 ring-black/10 transition-opacity duration-200 group-hover:opacity-100 group-hover:delay-500 group-focus-visible:opacity-100"
+                          >
+                            {item.descripcion}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </section>
@@ -1831,31 +2091,6 @@ const ListaNotas = () => {
           </Suspense>
         )}
 
-        {CLAVES_OTROS.includes(vistaActiva) && (
-          <nav aria-label="Otras secciones" className="flex flex-wrap items-center gap-2">
-            {CLAVES_OTROS.map((key) => menuOptions.find((option) => option.key === key))
-              .filter(Boolean)
-              .map((option) => {
-                const activa = vistaActiva === option.key;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    onClick={() => abrirOpcionMenu(option)}
-                    aria-pressed={activa}
-                    className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                      activa
-                        ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
-                        : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-          </nav>
-        )}
-
         {vistaActiva === "banners" && (
           <Suspense fallback={<LazyFallback />}>
             <BannersDashboard />
@@ -1868,48 +2103,43 @@ const ListaNotas = () => {
           </Suspense>
         )}
 
+        {/* "Videos editoriales" y "Videotienda" abren el mismo dashboard, cada uno en su parte. */}
         {vistaActiva === "videos" && (
           <Suspense fallback={<LazyFallback />}>
-            <VideosDashboard />
+            <VideosDashboard seccion="editorial" />
+          </Suspense>
+        )}
+
+        {/* Eventos (y cursos/talleres): mismas pantallas de /dashboardeventos y /evento, pero dentro del dashboard (con el menú lateral). */}
+        {vistaActiva === "eventos_dashboard" && (
+          <Suspense fallback={<LazyFallback />}>
+            <ListaEventos onNuevo={() => setVistaActiva("evento_nuevo")} />
+          </Suspense>
+        )}
+
+        {vistaActiva === "evento_nuevo" && (
+          <Suspense fallback={<LazyFallback />}>
+            <EventoMain onGuardado={() => setVistaActiva("eventos_dashboard", { replace: true })} />
+          </Suspense>
+        )}
+
+        {vistaActiva === "productos_videos" && (
+          <Suspense fallback={<LazyFallback />}>
+            <VideosDashboard seccion="tienda" />
           </Suspense>
         )}
 
         {(vistaActiva === "newsletter" || vistaActiva === "correos") && (
           <div className="space-y-4">
-            <nav aria-label="Newsletter" className="flex flex-wrap items-center gap-2">
-              {CLAVES_NEWSLETTER.map((key) => menuOptions.find((option) => option.key === key))
-                .filter(Boolean)
-                .map((option) => {
-                  const activa = vistaActiva === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => setVistaActiva(option.key)}
-                      aria-pressed={activa}
-                      className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                        activa
-                          ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
-                          : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-            </nav>
-            {vistaActiva === "newsletter" && (
-              <Suspense fallback={<LazyFallback />}>
+            {/* Banner del newsletter y campañas en una sola interfaz (ya sin pestañas). */}
+            <Suspense fallback={<LazyFallback />}>
+              <div className="space-y-10">
                 <div className="text-center text-lg">
                   <FormNewsletter />
                 </div>
-              </Suspense>
-            )}
-            {vistaActiva === "correos" && (
-              <Suspense fallback={<LazyFallback />}>
                 <CampanasNewsletter />
-              </Suspense>
-            )}
+              </div>
+            </Suspense>
           </div>
         )}
 
@@ -1951,6 +2181,26 @@ const ListaNotas = () => {
             </div>
           </Suspense>
         )}
+        {vistaActiva === "usuarios" && esSuperAdmin && (
+          <Suspense fallback={<LazyFallback />}>
+            <div className="text-center text-lg"><ListaNotasUsuarios /></div>
+          </Suspense>
+        )}
+        {vistaActiva === "comunidad" && (
+          <Suspense fallback={<LazyFallback />}>
+            <div className="text-center text-lg"><ComunidadAutores /></div>
+          </Suspense>
+        )}
+        {vistaActiva === "metricas_b2b" && esSuperAdmin && (
+          <Suspense fallback={<LazyFallback />}>
+            <div className="w-full"><MetricasB2B /></div>
+          </Suspense>
+        )}
+        {vistaActiva === "codigos_admin" && (
+          <Suspense fallback={<LazyFallback />}>
+            <div className="w-full"><GestionCodigos /></div>
+          </Suspense>
+        )}
         {CLAVES_METRICAS.includes(vistaActiva) && (
           <div className="space-y-4">
             <nav aria-label="Secciones de métricas" className="flex flex-wrap items-center gap-2">
@@ -1973,34 +2223,14 @@ const ListaNotas = () => {
                 );
               })}
             </nav>
-            {vistaActiva === "metricas_b2b" && esSuperAdmin && (
-              <Suspense fallback={<LazyFallback />}>
-                <div className="w-full"><MetricasB2B /></div>
-              </Suspense>
-            )}
             {vistaActiva === "banners_clientes" && esSuperAdmin && (
               <Suspense fallback={<LazyFallback />}>
                 <div className="w-full"><BannersClientesDashboard /></div>
               </Suspense>
             )}
-            {vistaActiva === "codigos_admin" && (
-              <Suspense fallback={<LazyFallback />}>
-                <div className="w-full"><GestionCodigos /></div>
-              </Suspense>
-            )}
             {vistaActiva === "usuarios_b2b" && esSuperAdmin && (
               <Suspense fallback={<LazyFallback />}>
                 <div className="w-full"><UsuariosB2BPanel /></div>
-              </Suspense>
-            )}
-            {vistaActiva === "usuarios" && esSuperAdmin && (
-              <Suspense fallback={<LazyFallback />}>
-                <div className="text-center text-lg"><ListaNotasUsuarios /></div>
-              </Suspense>
-            )}
-            {vistaActiva === "comunidad" && (
-              <Suspense fallback={<LazyFallback />}>
-                <div className="text-center text-lg"><ComunidadAutores /></div>
               </Suspense>
             )}
             {vistaActiva === "citas_b2b" && esSuperAdmin && (
@@ -2017,13 +2247,6 @@ const ListaNotas = () => {
               <div className="w-full"><ClientesVetados /></div>
             )}
           </div>
-        )}
-        {vistaActiva === "uanl" && (
-          <Suspense fallback={<LazyFallback />}>
-            <div className="text-center text-lg">
-              <ListaNotasUanl />
-            </div>
-          </Suspense>
         )}
         {CLAVES_DESCUENTOS.includes(vistaActiva) && (
           <div className="space-y-4">
@@ -2337,6 +2560,8 @@ const ListaNotas = () => {
           </Suspense>
         )}
 
+      </div>
+        </div>
       </div>
     </div>
   );

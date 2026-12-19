@@ -45,7 +45,7 @@ export default function ChatbotStats() {
       : 0;
 
   return (
-    <div className="max-w-[1080px] mx-auto py-8 px-4">
+    <div className="max-w-dashboard mx-auto py-8 px-4">
       <h1 className="text-2xl font-bold mb-2">Estadísticas del Chatbot</h1>
       <p className="text-sm text-gray-400 mb-6">Últimas 24 horas · Resi</p>
 

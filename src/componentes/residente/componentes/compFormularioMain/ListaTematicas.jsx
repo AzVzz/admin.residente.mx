@@ -64,7 +64,7 @@ const ListaTematicas = () => {
   if (error) return <div className="py-10 text-center text-red-500">Error: {error}</div>;
 
   return (
-    <div className="max-w-[1080px] mx-auto py-8 px-4">
+    <div className="max-w-dashboard mx-auto py-8 px-4">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold">Dashboard Temáticas</h1>
         <Link

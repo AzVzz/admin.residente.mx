@@ -296,7 +296,7 @@ export default function ChatbotB2B() {
   const isEmpty = !auditData || (sesiones.length === 0 && interacciones.length === 0);
 
   return (
-    <div className="max-w-[1080px] mx-auto py-8 px-4">
+    <div className="max-w-dashboard mx-auto py-8 px-4">
       {/* Page header */}
       <div className="flex items-center justify-between mb-6">
         <div>

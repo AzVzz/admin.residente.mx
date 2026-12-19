@@ -308,7 +308,7 @@ const FormTematica = ({ id, medio, onGuardado, onCancelar }) => {
     return <div className="py-10 text-center text-gray-500">Cargando…</div>;
 
   return (
-    <div className="max-w-[1080px] mx-auto py-4">
+    <div className="max-w-dashboard mx-auto py-4">
       <div className="flex items-center gap-3 mb-6">
         <button
           onClick={onCancelar}

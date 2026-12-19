@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../../Context";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
@@ -178,7 +178,8 @@ const VideoCard = ({
   );
 };
 
-const VideosDashboard = () => {
+// seccion: "editorial" | "tienda" → al abrir, baja a esa parte del dashboard (los dos botones del menú usan este mismo dashboard).
+const VideosDashboard = ({ seccion = null }) => {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -198,6 +199,18 @@ const VideosDashboard = () => {
   // Grupo recién creado: entra abriendo su altura y empuja a los demás hacia abajo.
   const [grupoEntrando, setGrupoEntrando] = useState(null);
   const [entradaAbierta, setEntradaAbierta] = useState(false);
+  // Botón "Videos editoriales": cuando ya cargaron videos y grupos, baja a esa sección (una sola vez).
+  // Se repite un instante después porque la altura de la página aún se acomoda.
+  const yaBajo = useRef(false);
+  useEffect(() => {
+    const listo = !cargando && (gruposApi !== null || errorGrupos);
+    if (!listo || seccion !== "editorial" || yaBajo.current) return;
+    yaBajo.current = true;
+    const bajar = (suave) =>
+      document.getElementById("videos-editoriales")?.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" });
+    setTimeout(() => bajar(true), 50);
+    setTimeout(() => bajar(false), 900);
+  }, [cargando, gruposApi, errorGrupos, seccion]);
   const [grupoForm, setGrupoForm] = useState(undefined); // undefined cerrado, null nuevo, objeto editar
   const [grupoPorEliminar, setGrupoPorEliminar] = useState(null);
   const [dragId, setDragId] = useState(null);
@@ -585,7 +598,7 @@ const VideosDashboard = () => {
 
   return (
     <div className="py-6 text-left">
-      <div className="mx-auto max-w-[1080px] px-4 sm:px-6">
+      <div className="mx-auto max-w-dashboard px-4 sm:px-6">
         <div className="mb-6 flex flex-col gap-4">
           <h1 className="text-3xl font-bold text-gray-900">
             Dashboard de Videos
@@ -669,6 +682,10 @@ const VideosDashboard = () => {
             </button>
           ))}
         </div>
+
+        <h2 id="video-tienda" className="mb-6 text-2xl font-bold text-gray-900">
+          Video Tienda
+        </h2>
 
         {pestana === "paquetes" && (
           <PaquetesVideos
@@ -881,6 +898,13 @@ const VideosDashboard = () => {
                 </div>
               );
             })}
+
+            <h2
+              id="videos-editoriales"
+              className="mt-4 scroll-mt-4 border-t border-gray-300 pt-8 text-2xl font-bold text-gray-900"
+            >
+              Videos Editoriales
+            </h2>
 
             <section id="videos-activos">
               <h2 className="mb-4 flex items-center gap-2 text-lg font-medium text-gray-900">
