@@ -309,6 +309,11 @@ const ListaNotas = () => {
 
   // Estados para paginación del servidor
   const [paginaActual, setPaginaActualInternal] = useState(paginaInicial);
+  // Últimos valores, para los setters que se guardan en useCallback (ver setPaginaActual)
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
+  const paginaActualRef = useRef(paginaActual);
+  paginaActualRef.current = paginaActual;
   const [totalNotas, setTotalNotas] = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(0);
   const notasPorPagina = 15;
@@ -339,7 +344,7 @@ const ListaNotas = () => {
     (marca) => {
       if (!MARCAS_NOTAS_IDS.includes(marca)) return;
       setMarcaNotasInternal(marca);
-      const newParams = new URLSearchParams(searchParams);
+      const newParams = new URLSearchParams(searchParamsRef.current);
       if (marca === "comer") {
         newParams.delete("marca");
       } else {
@@ -349,23 +354,28 @@ const ListaNotas = () => {
       setSearchParams(newParams, { replace: true });
       setPaginaActualInternal(1);
     },
-    [searchParams, setSearchParams],
+    [setSearchParams],
   );
 
-  // Función para cambiar página y actualizar URL
+  // Función para cambiar página y actualizar URL.
+  // Los filtros (buscador, estado, autor…) guardan este setter en useCallback(..., []),
+  // así que sus searchParams y paginaActual serían los del primer render. Por eso la URL y
+  // la página se leen de refs: con la copia vieja se perdía ?vista= y al escribir en el
+  // buscador te regresaba al inicio del dashboard. (El `prev` de setSearchParams no sirve:
+  // en react-router 7 también es el del render en que se creó el setter.)
   const setPaginaActual = useCallback((pagina) => {
-    const nuevaPagina = typeof pagina === 'function' ? pagina(paginaActual) : pagina;
+    const nuevaPagina = typeof pagina === 'function' ? pagina(paginaActualRef.current) : pagina;
     setPaginaActualInternal(nuevaPagina);
 
     // Actualizar URL manteniendo otros params
-    const newParams = new URLSearchParams(searchParams);
+    const newParams = new URLSearchParams(searchParamsRef.current);
     if (nuevaPagina === 1) {
       newParams.delete("pageNotas");
     } else {
       newParams.set("pageNotas", nuevaPagina.toString());
     }
     setSearchParams(newParams, { replace: true });
-  }, [paginaActual, searchParams, setSearchParams]);
+  }, [setSearchParams]);
 
 
   // Función para generar clave de caché
