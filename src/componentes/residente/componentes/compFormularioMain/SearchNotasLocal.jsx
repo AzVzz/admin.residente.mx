@@ -1,21 +1,19 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState } from 'react';
 import { TextField, InputAdornment, IconButton } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 
+// Busca solo al dar Enter (o al limpiar con la X), no mientras se escribe.
 export default function SearchNotasLocal({ searchTerm, setSearchTerm }) {
     const [localSearchTerm, setLocalSearchTerm] = useState(searchTerm || '');
-    const debounceRef = useRef(null);
 
-    const handleSearchChange = (event) => {
-        const value = event.target.value;
-        setLocalSearchTerm(value);
-        if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => setSearchTerm(value), 500);
+    const handleKeyDown = (event) => {
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        setSearchTerm(localSearchTerm.trim());
     };
 
     const handleClearSearch = () => {
-        if (debounceRef.current) clearTimeout(debounceRef.current);
         setLocalSearchTerm('');
         setSearchTerm('');
     };
@@ -24,7 +22,9 @@ export default function SearchNotasLocal({ searchTerm, setSearchTerm }) {
         <TextField
             placeholder="Buscar en todas las notas..."
             value={localSearchTerm}
-            onChange={handleSearchChange}
+            onChange={(event) => setLocalSearchTerm(event.target.value)}
+            onKeyDown={handleKeyDown}
+            inputProps={{ enterKeyHint: 'search' }}
             variant="outlined"
             size="small"
             fullWidth
@@ -56,7 +56,7 @@ export default function SearchNotasLocal({ searchTerm, setSearchTerm }) {
                         <SearchIcon sx={{ color: '#757575', fontSize: '1.25rem' }} />
                     </InputAdornment>
                 ),
-                endAdornment: localSearchTerm && (
+                endAdornment: (localSearchTerm || searchTerm) && (
                     <InputAdornment position="end">
                         <IconButton
                             onClick={handleClearSearch}

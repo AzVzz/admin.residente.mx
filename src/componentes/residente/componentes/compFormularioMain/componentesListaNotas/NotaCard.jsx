@@ -141,8 +141,9 @@ const getTipoNotaIcon = (nota) => {
   }
 };
 
-const NotaCard = ({ nota, onEliminar, eliminando }) => (
-  <Link to={`/dashboard/nota/editar/${nota.id}`}>
+// href y etiqueta ({ texto, color }) son para marcas con su propio editor y categorías (Vivir & Convivir).
+const NotaCard = ({ nota, href, etiqueta }) => (
+  <Link to={href || `/dashboard/nota/editar/${nota.id}`}>
     <div
       className="bg-white rounded-lg shadow overflow-hidden hover:shadow-md transition-shadow h-full flex flex-col group relative cursor-pointer"
       style={{
@@ -169,7 +170,16 @@ const NotaCard = ({ nota, onEliminar, eliminando }) => (
       <div className="flex flex-col justify-between items-end h-full relative z-10">
         {/* Icono de tipo de nota en esquina superior derecha */}
         <div className="absolute top-0 right-0 z-20">
-          {getTipoNotaIcon(nota)}
+          {etiqueta ? (
+            <div
+              className={`w-45 h-full rounded-bl-lg flex items-center justify-center text-white font-bold text-lg shadow-lg px-2 py-1 ${etiqueta.color}`}
+              title={etiqueta.texto}
+            >
+              {etiqueta.texto}
+            </div>
+          ) : (
+            getTipoNotaIcon(nota)
+          )}
         </div>
         {/* Datos arriba */}
         <div className="w-full flex items-center flex-col p-2">
@@ -206,7 +216,7 @@ const NotaCard = ({ nota, onEliminar, eliminando }) => (
                 <span className="text-xs bg-blue-50 text-blue-700 px-3 py-1 rounded-full flex items-center gap-1 w-auto">
                   Programada&nbsp;
                   <span className="text-xs font-sans font-bold">
-                    {nota.programar_publicacion}
+                    {nota.programadaTexto || nota.programar_publicacion}
                   </span>
                 </span>
               </div>

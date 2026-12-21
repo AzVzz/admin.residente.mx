@@ -14,6 +14,13 @@ export async function eventosColaboradoresGetTodas(token, { sortBy, sortOrder, e
   return await response.json();
 }
 
+// Todo lo publicado de Vivir&Convivir (notas y eventos), lo más nuevo primero.
+export async function eventosColaboradoresGetActivos() {
+  const response = await fetch(`${urlApi}api/eventos-colaboradores/activos`);
+  if (!response.ok) throw new Error("Error al obtener las notas de Vivir&Convivir");
+  return await response.json();
+}
+
 // Resuelve la URL pública de una imagen de Vivir&Convivir.
 // - /fotos/vivir-convivir/... → sitio público (imgApi), location Nginx /fotos/
 // - /fotos-vivir-convivir/... (legacy) → API /archivo (el volumen no tiene location pública)

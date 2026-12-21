@@ -94,7 +94,7 @@ export const ENTRADAS = [
     ir: { vista: "tematicas" },
     acceso: "Admin y residente",
     resumen:
-      "Temáticas de la revista digital con su estado (Vigente, Finalizada, Borrador). Cada temática se puede editar o borrar; ahí se cura su color, su nota destacada (estrella), los restaurantes y el orden de las notas. Tiene la pestaña «Revista digital VC» para la de Vivir y Convivir.",
+      "Temáticas de la revista digital con su estado (Vigente, Finalizada, Borrador). Cada temática se puede editar o borrar; ahí se cura su color, su nota destacada (estrella), los restaurantes y el orden de las notas. Con los logos de arriba eliges la de Comer y Beber o la de Vivir y Convivir.",
     frases: [
       "revista digital", "revista", "tematicas", "tematica", "edicion de la revista", "nota destacada",
       "estrella", "color de la tematica", "orden de las notas de la revista", "portada de la revista",
@@ -103,11 +103,11 @@ export const ENTRADAS = [
   {
     id: "crear_tematica",
     titulo: "Crear una temática de la revista digital",
-    ubicacion: "Contenidos editoriales › Revista digital › + Nueva Temática",
+    ubicacion: "Contenidos editoriales › Revista digital › + Nueva edición",
     ir: { vista: "tematicas" },
     acceso: "Admin y residente",
-    resumen: "Las temáticas nuevas se crean con el botón «+ Nueva Temática» de la Revista digital.",
-    pasos: ["Entra a «Revista digital».", "Toca «+ Nueva Temática»."],
+    resumen: "Las temáticas nuevas se crean con el botón «+ Nueva edición» de la Revista digital.",
+    pasos: ["Entra a «Revista digital».", "Toca «+ Nueva edición»."],
     frases: [
       "crear una tematica", "nueva tematica", "agregar tematica", "crear una revista", "nueva revista digital",
       "nueva edicion de la revista", "crear edicion",
@@ -116,10 +116,10 @@ export const ENTRADAS = [
   {
     id: "revista_vc",
     titulo: "Revista digital de Vivir y Convivir",
-    ubicacion: "Contenidos editoriales › Revista digital › Revista digital VC",
+    ubicacion: "Contenidos editoriales › Revista digital › Vivir y Convivir",
     ir: { vista: "revista_vc" },
     acceso: "Admin y residente",
-    resumen: "Las mismas temáticas pero de Vivir y Convivir (pestaña «Revista digital VC»).",
+    resumen: "Las mismas temáticas pero de Vivir y Convivir (logo de Vivir y Convivir).",
     frases: ["revista digital vc", "revista de vivir y convivir", "revista vc", "tematicas de vivir y convivir"],
   },
   {
@@ -130,7 +130,7 @@ export const ENTRADAS = [
     necesita: ["newsletter", "correos"],
     acceso: "Admin y residente",
     resumen:
-      "En una sola pantalla: el banner del newsletter (texto e imagen) y las campañas (Preview, Enviar notificaciones, Editar, Eliminar).",
+      "Elige arriba Comer & Beber o Vivir & Convivir para ver sus campañas (Preview, Enviar notificaciones, Editar, Eliminar). El banner se abre con «Nuevo banner newsletter».",
     frases: [
       "newsletter", "boletin", "campanas", "campana de correo", "correo masivo", "mailing", "email marketing",
       "enviar un correo a todos", "mandar el newsletter",
@@ -139,12 +139,12 @@ export const ENTRADAS = [
   {
     id: "crear_campana",
     titulo: "Crear una campaña de newsletter",
-    ubicacion: "Contenidos editoriales › Newsletter › + Nueva campaña",
+    ubicacion: "Contenidos editoriales › Newsletter › Nueva campaña",
     ir: { vista: "newsletter" },
     necesita: ["newsletter", "correos"],
     acceso: "Admin y residente",
-    resumen: "Las campañas se crean con «+ Nueva campaña»; antes de enviarlas hay «Preview».",
-    pasos: ["Entra a «Newsletter».", "Toca «+ Nueva campaña».", "Revisa con «Preview» antes de enviar."],
+    resumen: "Las campañas se crean con «Nueva campaña», para Comer & Beber o Vivir & Convivir; antes de enviarlas hay «Preview».",
+    pasos: ["Entra a «Newsletter».", "Elige el logo de la sección.", "Toca «Nueva campaña».", "Revisa con «Preview» antes de enviar."],
     frases: [
       "crear una campana", "nueva campana", "mandar un newsletter", "enviar un newsletter",
       "hacer un newsletter", "enviar notificaciones", "enviar un correo", "mandar un correo", "preview del correo",
@@ -153,12 +153,12 @@ export const ENTRADAS = [
   {
     id: "banner_newsletter",
     titulo: "Cambiar el banner del newsletter",
-    ubicacion: "Contenidos editoriales › Newsletter › Nuevo Banner Newsletter",
+    ubicacion: "Contenidos editoriales › Newsletter › Nuevo banner newsletter",
     ir: { vista: "newsletter" },
     necesita: ["newsletter", "correos"],
     acceso: "Admin y residente",
     resumen: "El banner tiene «Texto del banner», «Elegir Imagen» y el botón «Actualizar banner».",
-    pasos: ["Entra a «Newsletter».", "En «Nuevo Banner Newsletter» escribe el texto y elige la imagen.", "Toca «Actualizar banner»."],
+    pasos: ["Entra a «Newsletter».", "Toca «Nuevo banner newsletter», escribe el texto y elige la imagen.", "Toca «Actualizar banner»."],
     frases: ["banner del newsletter", "cambiar el banner del correo", "imagen del newsletter", "texto del banner", "actualizar banner"],
   },
   {
@@ -183,12 +183,12 @@ export const ENTRADAS = [
   {
     id: "crear_evento",
     titulo: "Crear un evento",
-    ubicacion: "Contenidos editoriales › Crear Evento",
+    ubicacion: "Contenidos editoriales › Dashboard Eventos › + Agregar Evento",
     ir: { vista: "evento_nuevo" },
     acceso: "Rol residente",
     resumen:
-      "Formulario del evento: nombre, información, restaurante, fechas de inicio y fin (o días fijos), descripción y la vista previa del ticket con «Descargar (PNG)» y «Guardar». Los eventos activos y sin vencer salen en residente.mx/eventos. También se abre desde Dashboard Eventos con «+ Agregar Evento».",
-    pasos: ["Entra a «Crear Evento».", "Llena el nombre, el restaurante, las fechas y la descripción.", "Toca «Guardar»."],
+      "Formulario del evento: nombre, información, restaurante, fechas de inicio y fin (o días fijos), descripción y la vista previa del ticket con «Descargar (PNG)» y «Guardar». Los eventos activos y sin vencer salen en residente.mx/eventos. Se abre desde Dashboard Eventos con «+ Agregar Evento».",
+    pasos: ["Entra a «Dashboard Eventos».", "Toca «+ Agregar Evento».", "Llena el nombre, el restaurante, las fechas y la descripción.", "Toca «Guardar»."],
     frases: [
       "crear un evento", "nuevo evento", "agregar un evento", "registrar un evento", "dar de alta un evento",
       "subir un evento", "publicar un evento", "evento de un restaurante", "ticket de evento", "hacer un evento",
@@ -197,13 +197,13 @@ export const ENTRADAS = [
   {
     id: "crear_curso",
     titulo: "Crear un curso o taller gastronómico",
-    ubicacion: "Contenidos editoriales › Crear Evento (un curso es un evento)",
+    ubicacion: "Contenidos editoriales › Dashboard Eventos › + Agregar Evento (un curso es un evento)",
     ir: { vista: "evento_nuevo" },
     acceso: "Rol residente",
     resumen:
-      "Los cursos y talleres no tienen formulario propio: son eventos. Se crean en «Crear Evento» y el sitio los manda solo a residente.mx/cursos-talleres cuando el nombre del evento contiene curso, clase, diplomado, taller, workshop, campamento o camp. Si el nombre no trae una de esas palabras, queda como evento normal en /eventos.",
+      "Los cursos y talleres no tienen formulario propio: son eventos. Se crean en Dashboard Eventos con «+ Agregar Evento» y el sitio los manda solo a residente.mx/cursos-talleres cuando el nombre del evento contiene curso, clase, diplomado, taller, workshop, campamento o camp. Si el nombre no trae una de esas palabras, queda como evento normal en /eventos.",
     pasos: [
-      "Entra a «Crear Evento».",
+      "Entra a «Dashboard Eventos» y toca «+ Agregar Evento».",
       "En «Nombre del evento» pon la palabra «Curso» o «Taller» (también sirven clase, diplomado, workshop, campamento).",
       "Llena restaurante, fechas y descripción, y toca «Guardar». Mientras esté activo y no haya vencido, aparece en Cursos y talleres.",
     ],
@@ -284,12 +284,12 @@ export const ENTRADAS = [
   },
   {
     id: "mediainc",
-    titulo: "MediaInc",
-    ubicacion: "Contenidos editoriales › MediaInc",
+    titulo: "www.mediainc.net",
+    ubicacion: "Contenidos editoriales › www.mediainc.net",
     ir: { vista: "mediainc" },
     acceso: "Admin y residente",
     resumen: "Proyectos de Mediainc: «+ Nuevo Proyecto», Editar y Desactivar.",
-    frases: ["mediainc", "media inc", "proyectos de mediainc", "nuevo proyecto", "agregar un proyecto", "desactivar un proyecto"],
+    frases: ["mediainc", "media inc", "mediainc.net", "www.mediainc.net", "proyectos de mediainc", "nuevo proyecto", "agregar un proyecto", "desactivar un proyecto"],
   },
   {
     id: "infografias",
@@ -329,14 +329,14 @@ export const ENTRADAS = [
   },
   {
     id: "buscador",
-    titulo: "Buscador inteligente del sitio",
-    ubicacion: "Contenidos editoriales › Buscador",
+    titulo: "Qué busca el público (buscador del sitio)",
+    ubicacion: "Inicio › a la derecha de «Buscar en el dashboard»",
     ir: { vista: "buscador" },
     acceso: "Admin y residente",
     resumen:
       "Administra el buscador de residente.mx: Top búsquedas, clicks por entidad, «+ Nueva Recomendación», Estadísticas, Configuración y búsquedas Sin Resultados (con «Gestionar»).",
     frases: [
-      "buscador", "buscador inteligente", "busquedas", "que buscan los usuarios", "top busquedas",
+      "buscador", "buscador inteligente", "busquedas", "que buscan los usuarios", "que busca el publico", "top busquedas",
       "busquedas sin resultados", "recomendaciones del buscador", "configuracion del buscador",
     ],
   },
@@ -416,7 +416,7 @@ export const ENTRADAS = [
   {
     id: "cupones",
     titulo: "Descuentos (cupones)",
-    ubicacion: "Contenidos de clientes › Descuentos",
+    ubicacion: "Contenidos editoriales › Descuentos",
     ir: { vista: "cupones" },
     acceso: "Admin, residente y vendedores",
     resumen:
@@ -429,7 +429,7 @@ export const ENTRADAS = [
   {
     id: "crear_cupon",
     titulo: "Crear un cupón de descuento",
-    ubicacion: "Contenidos de clientes › Descuentos › + Agregar Cupón",
+    ubicacion: "Contenidos editoriales › Descuentos › + Agregar Cupón",
     ir: { vista: "cupones" },
     acceso: "Admin, residente y vendedores",
     resumen: "Se crea con el botón «+ Agregar Cupón», que abre el formulario de cupón nuevo (página /promo).",
@@ -744,10 +744,10 @@ export const ENTRADAS = [
   {
     id: "cerrar_sesion",
     titulo: "Cerrar sesión",
-    ubicacion: "Arriba a la derecha › Cerrar sesión",
+    ubicacion: "Arriba a la derecha › tu nombre › Cerrar Sesión",
     necesita: [],
     acceso: "Cualquier usuario",
-    resumen: "El botón rojo «Cerrar sesión» del encabezado.",
+    resumen: "Toca tu nombre, arriba a la derecha, y elige «Cerrar Sesión». En celular está en el menú de las tres rayitas.",
     frases: ["cerrar sesion", "salir", "logout", "desconectarme", "salirme de mi cuenta"],
   },
   {

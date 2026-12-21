@@ -38,7 +38,7 @@ export default function FiltroEstadoNota({ estado, setEstado }) {
     };
 
     // Para mostrar el label del estado seleccionado
-    const labelActual = opciones.find(op => op.value === estado)?.label || 'Estado';
+    const labelActual = (estado && opciones.find(op => op.value === estado)?.label) || 'Estatus';
 
     return (
         <div>
@@ -54,11 +54,11 @@ export default function FiltroEstadoNota({ estado, setEstado }) {
                     fontWeight: 'bold',
                     fontSize: '0.8750rem',         // text-sm
                     borderRadius: '0.75rem',      // rounded-xl
-                    paddingLeft: '1rem',          // px-4
-                    paddingRight: '1rem',
+                    paddingLeft: '0.75rem',          // px-4
+                    paddingRight: '0.75rem',
                     paddingTop: '0.3rem',         // py-2
                     paddingBottom: '0.3rem',
-                    minWidth: 140,
+                    minWidth: 0,
                     textTransform: 'none',
                     boxShadow: 'none',
                     '&:hover': {
@@ -68,7 +68,7 @@ export default function FiltroEstadoNota({ estado, setEstado }) {
                 }}
             >
                 {labelActual}
-                <ArrowDropDownIcon sx={{ ml: 1 }} />
+                <ArrowDropDownIcon sx={{ ml: 0.25 }} />
             </Button>
             <Menu
                 id="estado-menu"

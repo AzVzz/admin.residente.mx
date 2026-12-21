@@ -76,11 +76,11 @@ export default function FiltroVistas({ vistas, setVistas, ordenVistas, setOrdenV
                     fontWeight: 'bold',
                     fontSize: '0.8750rem',
                     borderRadius: '0.75rem',
-                    paddingLeft: '1rem',
-                    paddingRight: '1rem',
+                    paddingLeft: '0.75rem',
+                    paddingRight: '0.75rem',
                     paddingTop: '0.3rem',
                     paddingBottom: '0.3rem',
-                    minWidth: 140,
+                    minWidth: 0,
                     textTransform: 'none',
                     boxShadow: 'none',
                     '&:hover': {
@@ -90,7 +90,7 @@ export default function FiltroVistas({ vistas, setVistas, ordenVistas, setOrdenV
                 }}
             >
                 {labelActual}
-                <ArrowDropDownIcon sx={{ ml: 1 }} />
+                <ArrowDropDownIcon sx={{ ml: 0.25 }} />
             </Button>
             <Menu
                 id="vistas-menu"

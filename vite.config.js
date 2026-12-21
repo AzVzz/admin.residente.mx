@@ -255,8 +255,9 @@ export default defineConfig({
       usePolling: true, // Necesario para hot reload en Docker
     },
     hmr: {
+      // Sin host fijo: usa el de la URL. Con "localhost", quien entra por la IP de la red
+      // no recibe los cambios en vivo y se queda con estilos viejos.
       protocol: "ws",
-      host: "localhost",
       port: 5173,
       clientPort: 5173,
     },

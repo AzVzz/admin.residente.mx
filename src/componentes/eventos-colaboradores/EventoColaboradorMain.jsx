@@ -29,7 +29,9 @@ import { tematicaGetById, tematicaSetNotaDestacada } from "../api/tematicasApi";
 
 const MEDIO_REVISTA = "vivir-convivir";
 
-const LISTA = `${EVENTOS_DASHBOARD_BASE}/notas`;
+// El equipo vuelve a la vista Notas del dashboard; el colaborador externo solo tiene su propio panel.
+const LISTA_EQUIPO = "/dashboard?vista=notas&marca=vivir";
+const LISTA_COLABORADOR = `${EVENTOS_DASHBOARD_BASE}/notas`;
 const FORMATOS_VALIDOS = FORMATOS.map(([v]) => v);
 
 const campoAside =
@@ -121,7 +123,8 @@ const EventoColaboradorMain = () => {
 
   const formato = watch("formato");
   const esEvento = formato === "evento_destacado" || desdeEventos;
-  const listaDestino = esEvento ? `${EVENTOS_DASHBOARD_BASE}/eventos` : LISTA;
+  const listaNotas = esColaborador ? LISTA_COLABORADOR : LISTA_EQUIPO;
+  const listaDestino = esEvento ? `${EVENTOS_DASHBOARD_BASE}/eventos` : listaNotas;
 
   // Si entran por /eventos/nueva, fijar formato evento (aunque cambien el select).
   useEffect(() => {
@@ -341,7 +344,7 @@ const EventoColaboradorMain = () => {
           console.warn("No se pudo actualizar la nota principal de la revista:", err);
         }
       }
-      navigate(payload.formato === "evento_destacado" ? `${EVENTOS_DASHBOARD_BASE}/eventos` : LISTA);
+      navigate(payload.formato === "evento_destacado" ? `${EVENTOS_DASHBOARD_BASE}/eventos` : listaNotas);
     } catch (err) {
       setError(err.message || "Error al guardar");
       window.scrollTo({ top: 0, behavior: "smooth" });

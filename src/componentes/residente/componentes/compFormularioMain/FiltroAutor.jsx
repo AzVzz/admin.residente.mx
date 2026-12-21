@@ -4,7 +4,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 
-const opciones = [
+const OPCIONES_AUTOR = [
     { value: '', label: 'Todos los autores' },
     { value: 'Jerry Maister', label: 'Jerry Maister' },
     { value: 'Paula', label: 'Paula' },
@@ -26,7 +26,7 @@ const getButtonStyles = (autor) => {
     return { backgroundColor: '#fff', color: '#222', borderColor: '#bdbdbd' };
 };
 
-export default function FiltroAutor({ autor, setAutor }) {
+export default function FiltroAutor({ autor, setAutor, opciones = OPCIONES_AUTOR }) {
     const [anchorEl, setAnchorEl] = React.useState(null);
     const open = Boolean(anchorEl);
 
@@ -39,7 +39,7 @@ export default function FiltroAutor({ autor, setAutor }) {
     };
 
     // Para mostrar el label del autor seleccionado
-    const labelActual = opciones.find(op => op.value === autor)?.label || 'Autor';
+    const labelActual = (autor && opciones.find(op => op.value === autor)?.label) || 'Autor';
 
     return (
         <div>
@@ -55,11 +55,11 @@ export default function FiltroAutor({ autor, setAutor }) {
                     fontWeight: 'bold',
                     fontSize: '0.8750rem',         // text-sm
                     borderRadius: '0.75rem',      // rounded-xl
-                    paddingLeft: '1rem',          // px-4
-                    paddingRight: '1rem',
+                    paddingLeft: '0.75rem',          // px-4
+                    paddingRight: '0.75rem',
                     paddingTop: '0.3rem',         // py-2
                     paddingBottom: '0.3rem',
-                    minWidth: 140,
+                    minWidth: 0,
                     textTransform: 'none',
                     boxShadow: 'none',
                     '&:hover': {
@@ -69,7 +69,7 @@ export default function FiltroAutor({ autor, setAutor }) {
                 }}
             >
                 {labelActual}
-                <ArrowDropDownIcon sx={{ ml: 1 }} />
+                <ArrowDropDownIcon sx={{ ml: 0.25 }} />
             </Button>
             <Menu
                 id="autor-menu"

@@ -1,15 +1,23 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../Context";
 import { urlApi } from "../../api/url";
+import { MARCAS_CAMPANA, marcaDeCampana } from "./marcasNewsletter";
 
-const CampanasNewsletter = () => {
+const FormNewsletter = lazy(() => import("../componentes/compFormularioMain/FormNewsletter"));
+
+/** Botones y campañas del newsletter. Con `marca` muestra solo las de esa marca; sin ella (/correos), todas. */
+const CampanasNewsletter = ({ marca }) => {
   const { token } = useAuth();
   const navigate = useNavigate();
   const [campanas, setCampanas] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [notificandoId, setNotificandoId] = useState(null);
+  const [bannerAbierto, setBannerAbierto] = useState(false);
+
+  const rutaNueva = `/correos/nueva${marca === "vivir" ? "?marca=vivir" : ""}`;
+  const visibles = marca ? campanas.filter((c) => marcaDeCampana(c) === marca) : campanas;
 
   const fetchCampanas = async () => {
     setIsLoading(true);
@@ -70,15 +78,42 @@ const CampanasNewsletter = () => {
   };
 
   return (
-    <div className="max-w-dashboard mx-auto py-8 px-4">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Nueva campaña</h1>
+    <div className={marca ? "space-y-4" : "max-w-dashboard mx-auto py-8 px-4 space-y-4"}>
+      <div className="flex flex-wrap items-center gap-2">
         <Link
-          to="/correos/nueva"
-          className="bg-[#FFF200] text-black font-bold px-4 py-2 rounded hover:opacity-80 transition-opacity text-sm"
+          to={rutaNueva}
+          className="inline-flex items-center px-4 py-2.5 text-sm font-medium text-black bg-[#fff200] hover:bg-[#e6da00] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black rounded-xl shadow-sm cursor-pointer"
         >
-          + Nueva campaña
+          <svg className="-ml-0.5 mr-2 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          Nueva campaña
         </Link>
+        <button
+          type="button"
+          onClick={() => setBannerAbierto((abierto) => !abierto)}
+          aria-expanded={bannerAbierto}
+          aria-controls="banner-newsletter"
+          className="inline-flex items-center px-4 py-2.5 text-sm font-medium text-black bg-white border border-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black rounded-xl shadow-sm cursor-pointer"
+        >
+          Nuevo banner newsletter
+          <svg
+            className={`-mr-0.5 ml-2 h-4 w-4 transition-transform ${bannerAbierto ? "rotate-180" : ""}`}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      </div>
+
+      {/* Se oculta en vez de desmontarse: cerrar el botón no borra lo que ya escribieron */}
+      <div id="banner-newsletter" hidden={!bannerAbierto}>
+        <Suspense fallback={null}>
+          <FormNewsletter />
+        </Suspense>
       </div>
 
       {isLoading && (
@@ -89,22 +124,22 @@ const CampanasNewsletter = () => {
 
       {error && <p className="text-red-500 text-center py-8">{error}</p>}
 
-      {!isLoading && campanas.length === 0 && (
+      {!isLoading && !error && visibles.length === 0 && (
         <p className="text-center text-gray-500 py-12">
-          No hay campañas aún.{" "}
-          <Link to="/correos/nueva" className="text-blue-600 underline">
+          No hay campañas{marca ? ` de ${MARCAS_CAMPANA[marca].nombre}` : ""} aún.{" "}
+          <Link to={rutaNueva} className="text-blue-600 underline">
             Crear la primera
           </Link>
         </p>
       )}
 
       <div className="space-y-3">
-        {campanas.map((c) => (
+        {visibles.map((c) => (
           <div
             key={c.id}
-            className="border border-gray-200 rounded-lg p-4 flex items-center justify-between gap-4 hover:border-gray-300 transition-colors"
+            className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 hover:border-gray-300 transition-colors"
           >
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 max-w-full">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-semibold truncate">{c.nombre}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoColor(c.estado)}`}>
@@ -123,7 +158,7 @@ const CampanasNewsletter = () => {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 onClick={() => window.open(`${urlApi}api/newsletter/campanas/${c.id}/preview`, "_blank")}
                 className="text-xs text-blue-600 border border-blue-200 px-3 py-1.5 rounded hover:bg-blue-50 transition-colors"

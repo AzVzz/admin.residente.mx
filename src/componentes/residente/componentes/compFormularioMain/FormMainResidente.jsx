@@ -131,6 +131,10 @@ const FormMainResidente = () => {
   }, [esClienteMedia, token]);
 
   const tipoNotaEfectivo = tipoNotaClienteMedia || tipoNotaUsuario;
+  // "Nueva Nota" desde la sección B2B del dashboard llega con ?tipo=B2B
+  const tipoNotaInicial = tipoNotaEfectivo
+    || (esSurDeTexas ? "Viajes" : "")
+    || (new URLSearchParams(location.search).get("tipo") === "B2B" ? "B2B" : "");
 
   // Si no hay token, muestra el login
   if (!token) {
@@ -151,7 +155,7 @@ const FormMainResidente = () => {
       sticker: [],
       opcionPublicacion: "publicada",
       fechaProgramada: "",
-      tipoDeNotaSeleccionada: tipoNotaEfectivo || (esSurDeTexas ? "Viajes" : ""),
+      tipoDeNotaSeleccionada: tipoNotaInicial,
       categoriasSeleccionadas: {},
       imagen: null,
       imagen_recorte: null,
@@ -159,7 +163,7 @@ const FormMainResidente = () => {
       programarInstafoto: false,
       fechaProgramadaInstafoto: "",
       destacada: false,
-      tiposDeNotaSeleccionadas: tipoNotaEfectivo || (esSurDeTexas ? "Viajes" : ""),
+      tiposDeNotaSeleccionadas: tipoNotaInicial,
       zonas: [],
       slug: "",
       utm_campaign: "",

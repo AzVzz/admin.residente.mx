@@ -13,18 +13,44 @@ const _TIPO_NOTA_TTL = 15 * 60 * 1000;
 
 // Opciones por defecto (fallback)
 const opcionesDefault = [
-  { value: "", label: "Todas las tipos de notas" },
-  { value: "barrio-antiguo", label: "Barrio Antiguo" },
+  { value: "", label: "Todos los tipos de nota" },
   { value: "mama-de-rocco", label: "Mama de Rocco" },
   { value: "Restaurantes", label: "Restaurantes" },
   { value: "Food & Drink", label: "Food & Drink" },
   { value: "Antojos", label: "Antojos" },
-  { value: "Viajes", label: "Viajes" },
-  { value: "Residente", label: "Residente" },
+  { value: "Residente", label: "En portada" },
   { value: "Acervo", label: "Acervo" },
-  { value: "Giveaway", label: "Giveaway" },
-  { value: "B2B", label: "B2B" },
 ];
+
+// Opciones que llegan del catálogo o de los permisos de usuarios y no van en este filtro.
+// Solo se esconden de la lista: las notas de esos tipos no se tocan.
+const OPCIONES_OCULTAS = new Set([
+  "luztopia",
+  "hey banco",
+  "heybanco",
+  "colaborador",
+  "vendedor",
+  "barrio antiguo",
+  "giveaway",
+  "notas",
+  "heladossultana",
+  "helados sultana",
+  "otrocliente",
+  "viajes",
+  "b2b", // tiene su propio botón junto a las marcas
+  "residente", // ya está arriba como "En portada"
+]);
+const nombreNormalizado = (op) => op.label.trim().toLowerCase();
+// Quita las ocultas y las repetidas aunque cambien las mayúsculas: queda la primera.
+const limpiarOpciones = (lista) => {
+  const vistos = new Set();
+  return lista.filter((op) => {
+    const nombre = nombreNormalizado(op);
+    if (OPCIONES_OCULTAS.has(nombre) || vistos.has(nombre)) return false;
+    vistos.add(nombre);
+    return true;
+  });
+};
 
 // Función para obtener color de fondo y texto según el tipo de cliente
 const getButtonStyles = (tipoCliente) => {
@@ -122,7 +148,7 @@ export default function FiltroTipoCliente({ tipoCliente, setTipoCliente }) {
             );
           opcionesDinamicas = [...opcionesDinamicas, ...clientesComoTipos];
         }
-        setOpciones(opcionesDinamicas);
+        setOpciones(limpiarOpciones(opcionesDinamicas));
       } catch (error) {
         console.error("Error al cargar tipos de cliente:", error);
         // Mantener opciones por defecto en caso de error
@@ -145,7 +171,7 @@ export default function FiltroTipoCliente({ tipoCliente, setTipoCliente }) {
 
   // Para mostrar el label del tipo de cliente seleccionado
   const labelActual =
-    opciones.find((op) => op.value === tipoCliente)?.label || "Tipo de Cliente";
+    (tipoCliente && opciones.find((op) => op.value === tipoCliente)?.label) || "Tipo de nota";
 
   return (
     <div>
@@ -162,11 +188,11 @@ export default function FiltroTipoCliente({ tipoCliente, setTipoCliente }) {
           fontWeight: "bold",
           fontSize: "0.8750rem", // text-sm
           borderRadius: "0.75rem", // rounded-xl
-          paddingLeft: "1rem", // px-4
-          paddingRight: "1rem",
+          paddingLeft: "0.75rem", // px-4
+          paddingRight: "0.75rem",
           paddingTop: "0.3rem", // py-2
           paddingBottom: "0.3rem",
-          minWidth: 160,
+          minWidth: 0,
           textTransform: "none",
           boxShadow: "none",
           opacity: cargando ? 0.7 : 1,
@@ -177,7 +203,7 @@ export default function FiltroTipoCliente({ tipoCliente, setTipoCliente }) {
         }}
       >
         {cargando ? "Cargando..." : labelActual}
-        <ArrowDropDownIcon sx={{ ml: 1 }} />
+        <ArrowDropDownIcon sx={{ ml: 0.25 }} />
       </Button>
       <Menu
         id="tipo-cliente-menu"

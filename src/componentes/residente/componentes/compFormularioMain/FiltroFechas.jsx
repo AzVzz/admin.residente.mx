@@ -50,7 +50,7 @@ export default function FiltroFechas({ fechaRange, setFechaRange }) {
     const hayFiltro = fechaRange.desde || fechaRange.hasta;
 
     const labelActual = useMemo(() => {
-        if (!fechaRange.desde && !fechaRange.hasta) return 'Fechas';
+        if (!fechaRange.desde && !fechaRange.hasta) return 'Fecha';
         if (fechaRange.desde && fechaRange.hasta) {
             const desde = new Date(fechaRange.desde + 'T12:00:00');
             const hasta = new Date(fechaRange.hasta + 'T12:00:00');
@@ -117,11 +117,11 @@ export default function FiltroFechas({ fechaRange, setFechaRange }) {
                     fontWeight: 'bold',
                     fontSize: '0.875rem',
                     borderRadius: '0.75rem',
-                    paddingLeft: '1rem',
-                    paddingRight: '1rem',
+                    paddingLeft: '0.75rem',
+                    paddingRight: '0.75rem',
                     paddingTop: '0.3rem',
                     paddingBottom: '0.3rem',
-                    minWidth: 140,
+                    minWidth: 0,
                     textTransform: 'none',
                     boxShadow: 'none',
                     '&:hover': {
@@ -132,7 +132,7 @@ export default function FiltroFechas({ fechaRange, setFechaRange }) {
             >
                 <CalendarMonthIcon sx={{ mr: 0.5, fontSize: '1.1rem' }} />
                 {labelActual}
-                <ArrowDropDownIcon sx={{ ml: 0.5 }} />
+                <ArrowDropDownIcon sx={{ ml: 0.25 }} />
             </Button>
 
             <Popover

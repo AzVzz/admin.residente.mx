@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../Context";
 import { urlApi, imgApi } from "../../api/url";
 import { catalogoNotasGetTodas } from "../../api/notasPublicadasGet";
 import { obtenerVideos } from "../../api/videosApi";
 import { useDebounce } from "../../../hooks/useDebounce";
 import EditorTextoRico from "./EditorTextoRico";
+import { BASE_NOTA_VIVIR, MARCAS_CAMPANA, marcaDeCampana, notasVivirParaCampana, rutaNewsletter } from "./marcasNewsletter";
 
 const BLOQUES_MAX = 12;
 
@@ -130,9 +131,10 @@ function moverBloqueA(arr, from, to) {
 // ── Componente: Bloque Nota ──────────────────────────────────────────────────
 
 const BloqueNota = ({ bloque, idx, total, onChange, onQuitar, onMover, plantilla }) => {
-  const [expandido, setExpandido] = useState(Boolean(bloque.link));
+  // Las notas de Vivir & Convivir ya traen su link; solo cuenta como propio si lo cambiaron
+  const tieneLinkCustom = Boolean((bloque.link || "").trim()) && !bloque.link.startsWith(BASE_NOTA_VIVIR);
+  const [expandido, setExpandido] = useState(tieneLinkCustom);
   const esEditorial = plantilla === "editorial";
-  const tieneLinkCustom = Boolean((bloque.link || "").trim());
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden">
@@ -1107,13 +1109,17 @@ const NuevaCampana = () => {
   const { token } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const esEdicion = Boolean(id);
+  const marcaNueva = searchParams.get("marca") === "vivir" ? "vivir" : "comer";
+  // Al editar, la marca se sabe hasta que carga la campaña
+  const [marca, setMarca] = useState(esEdicion ? null : marcaNueva);
 
   const [form, setForm] = useState({
-    nombre: "", asunto: "", from_name: "Residente", logo_texto: "RESIDENTE",
+    nombre: "", asunto: "", from_name: MARCAS_CAMPANA[marcaNueva].from_name, logo_texto: MARCAS_CAMPANA[marcaNueva].logo_texto,
     intro_texto: "", footer_texto: "", notas: [],
     plantilla: "clasica",
-    tema: { color_primario: "#000000", fuente: "helvetica" },
+    tema: { color_primario: "#000000", fuente: "helvetica", marca: marcaNueva },
   });
 
   const [notas, setNotas] = useState([]);
@@ -1138,12 +1144,15 @@ const NuevaCampana = () => {
   const debouncedForm = useDebounce(form, 400);
 
   useEffect(() => {
+    if (!marca) return;
+    let cancelado = false;
     setIsLoadingNotas(true);
-    catalogoNotasGetTodas(100)
-      .then((data) => setNotas(Array.isArray(data) ? data : []))
-      .catch(() => setNotas([]))
-      .finally(() => setIsLoadingNotas(false));
-  }, []);
+    (marca === "vivir" ? notasVivirParaCampana() : catalogoNotasGetTodas(100))
+      .then((data) => !cancelado && setNotas(Array.isArray(data) ? data : []))
+      .catch(() => !cancelado && setNotas([]))
+      .finally(() => !cancelado && setIsLoadingNotas(false));
+    return () => { cancelado = true; };
+  }, [marca]);
 
   useEffect(() => {
     if (!busqueda.trim()) { setNotasFiltradas(notas.slice(0, 50)); return; }
@@ -1183,6 +1192,7 @@ const NuevaCampana = () => {
 
         let temaCargado = data.tema;
         if (typeof temaCargado === "string") { try { temaCargado = JSON.parse(temaCargado); } catch { temaCargado = null; } }
+        setMarca(marcaDeCampana(data));
         setForm({
           nombre: data.nombre || "", asunto: data.asunto || "",
           from_name: data.from_name || "Residente", logo_texto: data.logo_texto || "RESIDENTE",
@@ -1214,19 +1224,21 @@ const NuevaCampana = () => {
     if (form.notas.length >= BLOQUES_MAX) return;
     if (form.notas.find((b) => b.tipo !== "restaurantes" && b.tipo !== "cupones" && b.tipo !== "video" && String(b.id) === String(nota.id))) return;
 
-    let descripcion = "";
-    try {
-      const res = await fetch(`${urlApi}api/notas/id/${nota.id}`, { headers: { Authorization: `Bearer ${token}` } });
-      const detail = await res.json();
-      descripcion = detail.descripcion || detail.subtitulo || "";
-    } catch {}
+    let descripcion = nota.descripcion || "";
+    if (marca !== "vivir") {
+      try {
+        const res = await fetch(`${urlApi}api/notas/id/${nota.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        const detail = await res.json();
+        descripcion = detail.descripcion || detail.subtitulo || "";
+      } catch { descripcion = ""; }
+    }
 
     const tieneNotaPrincipal = form.notas.some((b) => b.tipo === "principal");
     const tipo = tieneNotaPrincipal ? "secundaria" : "principal";
 
     setForm((prev) => ({
       ...prev,
-      notas: [...prev.notas, { tipo, id: nota.id, titulo: nota.titulo || "", descripcion, imagen: nota.imagen || nota.imagen_mediana || nota.imagen_grande || "", slug: nota.slug || "", link: "", cta_texto: "", etiqueta: "", mostrar_imagen: true }],
+      notas: [...prev.notas, { tipo, id: nota.id, titulo: nota.titulo || "", descripcion, imagen: nota.imagen || nota.imagen_mediana || nota.imagen_grande || "", slug: nota.slug || "", link: marca === "vivir" ? nota.link : "", cta_texto: "", etiqueta: "", mostrar_imagen: true }],
     }));
   };
 
@@ -1343,7 +1355,7 @@ const NuevaCampana = () => {
       const res = await fetch(url, { method: esEdicion ? "PUT" : "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(form) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error guardando");
-      navigate(esEdicion ? "/correos" : `/correos/editar/${data.id}`);
+      navigate(esEdicion ? rutaNewsletter(marca) : `/correos/editar/${data.id}`);
     } catch (err) { setError(err.message); }
     finally { setIsSaving(false); }
   };
@@ -1375,7 +1387,7 @@ const NuevaCampana = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error enviando");
       alert(data.modo_prueba ? `MODO PRUEBA: enviado a ${data.correo_prueba}` : "Campaña enviada correctamente");
-      navigate("/correos");
+      navigate(rutaNewsletter(marca));
     } catch (err) { setError(err.message); }
     finally { setIsSending(false); }
   };
@@ -1388,8 +1400,11 @@ const NuevaCampana = () => {
   return (
     <div className="max-w-[1280px] mx-auto py-6 px-4">
       <div className="flex items-center gap-3 mb-4">
-        <button onClick={() => navigate("/correos")} className="text-gray-500 hover:text-black text-sm">← Volver</button>
+        <button onClick={() => navigate(rutaNewsletter(marca))} className="text-gray-500 hover:text-black text-sm">← Volver</button>
         <h1 className="text-xl font-bold">{esEdicion ? "Editar campaña" : "Nueva campaña"}</h1>
+        {marca && (
+          <img src={`${imgApi}images/home-brands/${MARCAS_CAMPANA[marca].imagen}`} alt={MARCAS_CAMPANA[marca].nombre} className="h-9 w-auto object-contain" />
+        )}
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded p-3 mb-4 text-sm">{error}</div>}
@@ -1644,6 +1659,7 @@ const NuevaCampana = () => {
                           className="w-8 h-8 rounded-full object-cover shrink-0" onError={(e) => { e.target.style.display = "none"; }} />
                       )}
                       <span className="truncate flex-1">{nota.titulo}</span>
+                      {nota.esEvento && <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">Evento</span>}
                       <span className="shrink-0 text-gray-400">{sel ? <IconCheck /> : <IconPlus />}</span>
                     </div>
                   );

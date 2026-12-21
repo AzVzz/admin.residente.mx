@@ -232,7 +232,6 @@ const RestaurantesRow = ({ tematica, restaurantes, token, onChange }) => {
 // ── Form ────────────────────────────────────────────────────────────────────
 
 const FormTematica = ({ id, medio, onGuardado, onCancelar }) => {
-  const esResidente = medio === "residente";
   const { token } = useAuth();
   const esEdicion = Boolean(id);
 
@@ -317,7 +316,7 @@ const FormTematica = ({ id, medio, onGuardado, onCancelar }) => {
           ← Volver
         </button>
         <h2 className="text-2xl font-bold">
-          {esEdicion ? "Editar Temática" : "Nueva Temática"}
+          {esEdicion ? "Editar edición" : "Nueva edición"}
         </h2>
       </div>
 
@@ -444,16 +443,6 @@ const FormTematica = ({ id, medio, onGuardado, onCancelar }) => {
                 className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               />
-              {esResidente && (
-                <p className="mt-1.5 text-xs text-gray-500">
-                  Para paneles del home, usa nombre/slug:{" "}
-                  <span className="font-mono">
-                    top-of-the-top, grandes-restaurantes, pal-diario,
-                    taquerias-iconicas, cafes, mundo-dulce
-                  </span>
-                  .
-                </p>
-              )}
             </div>
 
             {/* Descripción */}
@@ -466,7 +455,7 @@ const FormTematica = ({ id, medio, onGuardado, onCancelar }) => {
                 value={form.descripcion}
                 onChange={handleChange}
                 rows={3}
-                placeholder="Descripción interna de la temática"
+                placeholder="Descripción interna de la edición"
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-300 resize-none"
               />
             </div>
@@ -484,7 +473,7 @@ const FormTematica = ({ id, medio, onGuardado, onCancelar }) => {
               ? "Guardando…"
               : esEdicion
               ? "Guardar cambios"
-              : "Crear temática"}
+              : "Crear edición"}
           </button>
           <button
             type="button"
@@ -509,6 +498,8 @@ const FormTematica = ({ id, medio, onGuardado, onCancelar }) => {
 const TematicasDashboard = ({
   medio = "residente",
   notaEditarBase = "/dashboard/nota/editar",
+  // En el dashboard las marcas ya dicen dónde estás: sin título y con el botón a la izquierda, como Notas.
+  sinTitulo = false,
 }) => {
   const esResidente = medio === "residente";
   const { token } = useAuth();
@@ -698,15 +689,22 @@ const TematicasDashboard = ({
     );
 
   return (
-    <div className="py-2">
+    <div className={sinTitulo ? "" : "py-2"}>
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold">Temáticas</h2>
+        <h2 className={sinTitulo ? "sr-only" : "text-2xl font-bold"}>Temáticas</h2>
         <button
           onClick={() => setSubVista("nueva")}
           disabled={bloquearCrear}
-          className="bg-[#FFF200] text-black font-bold px-5 py-2 rounded-lg hover:bg-yellow-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="inline-flex items-center px-4 py-2.5 text-sm font-medium text-black bg-[#fff200] hover:bg-[#e6da00] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black rounded-xl shadow-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          + Nueva Temática
+          <svg className="-ml-0.5 mr-2 h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fillRule="evenodd"
+              d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z"
+              clipRule="evenodd"
+            />
+          </svg>
+          Nueva edición
         </button>
       </div>
 
@@ -715,27 +713,6 @@ const TematicasDashboard = ({
           El servidor todavía no separa las revistas. Podrás crear temáticas de
           Vivir y Convivir cuando se publique la actualización del API.
         </div>
-      )}
-
-      {/* Paneles del home (FilaTiposComida): publicar 6 temáticas con estos
-          slugs (o nombres equivalentes). El front hace match case-insensitive
-          por slug/nombre. Curar color, nota destacada, restaurantes y orden. */}
-      {esResidente && (
-      <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-        <p className="font-semibold mb-1">Paneles del home (tipos de comida)</p>
-        <p className="text-amber-900/90 mb-2">
-          Crea/publica una temática por tipo. El slug (o el nombre) debe coincidir
-          con uno de estos valores para alimentar el overlay del home:
-        </p>
-        <ul className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 font-mono text-xs text-amber-950">
-          <li>top-of-the-top</li>
-          <li>grandes-restaurantes</li>
-          <li>pal-diario</li>
-          <li>taquerias-iconicas</li>
-          <li>cafes</li>
-          <li>mundo-dulce</li>
-        </ul>
-      </div>
       )}
 
       {items.length === 0 ? (

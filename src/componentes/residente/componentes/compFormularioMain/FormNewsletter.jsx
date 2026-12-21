@@ -38,7 +38,7 @@ export default function FormNewsletter() {
   };
 
   return (
-    <div className="py-8">
+    <div className="py-2">
       <div className="max-w-[600px] mx-auto">
         <form
           onSubmit={handleSubmit}

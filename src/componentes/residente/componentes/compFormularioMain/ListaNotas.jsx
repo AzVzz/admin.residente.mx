@@ -15,6 +15,9 @@ import ResponsiveImg from "../../../ResponsiveImg";
 import SinNotas from "./componentesListaNotas/SinNotas";
 import ErrorNotas from "./componentesListaNotas/ErrorNotas";
 import NotaCard from "./componentesListaNotas/NotaCard";
+import PaginacionNotas from "./componentesListaNotas/PaginacionNotas";
+import { useTotalesInicio, useTotalesNotas } from "./useTotalesNotas";
+import { CIUDADES_TEXAS, conEtiquetaDeCiudad, notasTexasPorCiudad } from "./notasTexas";
 import { RiQuestionnaireFill } from "react-icons/ri";
 import { IoMdPlay } from "react-icons/io";
 import { FaBookOpen } from "react-icons/fa";
@@ -41,13 +44,13 @@ import FiltroVistas from "./FiltroVistas";
 import SearchNotasLocal from "./SearchNotasLocal";
 import DashboardSidebar from "./DashboardSidebar";
 import AyudaDashboard from "./AyudaDashboard";
-import SelectorMarcasNotas, { MARCAS_NOTAS_IDS } from "./SelectorMarcasNotas";
+import SelectorMarcasNotas, { MARCAS_NOTAS, MARCAS_NOTAS_IDS } from "./SelectorMarcasNotas";
+import { CATEGORIAS as CATEGORIAS_VIVIR, FORMATOS as FORMATOS_VIVIR } from "../../../eventos-colaboradores/ListaEventosColaboradores";
 
 const PreguntasSemanales = lazy(() => import("./componentesPrincipales/PreguntasSemanales.jsx"));
 const BannersDashboard = lazy(() => import("../banners/BannersDashboard.jsx"));
 const SubidorGeneral = lazy(() => import("../subidor/SubidorGeneral.jsx"));
 const VideosDashboard = lazy(() => import("./VideosDashboard.jsx"));
-const FormNewsletter = lazy(() => import("./FormNewsletter.jsx"));
 const InfografiaForm = lazy(() => import("../../infografia/InfografiaForm.jsx"));
 const ComunidadAutores = lazy(() => import("../../Comunidad/ComunidadAutores.jsx"));
 const ListaNotasUsuarios = lazy(() => import("./ListaNotasUsuarios.jsx"));
@@ -74,6 +77,7 @@ const CentroNoticiasDashboard = lazy(() => import("./CentroNoticiasDashboard.jsx
 const CentroEntrevistasDashboard = lazy(() => import("./CentroEntrevistasDashboard.jsx"));
 const ListaEventos = lazy(() => import("../../../eventos/ListaEventos.jsx"));
 const EventoMain = lazy(() => import("../../../eventos/EventoMain.jsx"));
+const ListaNotasVivir = lazy(() => import("./ListaNotasVivir.jsx"));
 const ListaEventosColaboradores = lazy(() =>
   import("../../../eventos-colaboradores/ListaEventosColaboradores.jsx"),
 );
@@ -89,13 +93,32 @@ const FormularioMain = lazy(() =>
 );
 
 const ETIQUETA_SUR_DE_TEXAS = "sur de texas";
+const TIPO_NOTA_B2B = "B2B";
+// Mismos filtros base que buildFiltros, para el total que sale arriba de cada logo
+const FILTROS_TOTAL_POR_MARCA = {
+  comer: { excluir_etiqueta: ETIQUETA_SUR_DE_TEXAS },
+  texas: { etiqueta: ETIQUETA_SUR_DE_TEXAS },
+  b2b: { tipo_nota: TIPO_NOTA_B2B },
+};
+const TIPOS_VIVIR = [
+  { value: "", label: "Todos los tipos de nota" },
+  ...CATEGORIAS_VIVIR.map(([value, label]) => ({ value, label })),
+];
+const TIPOS_TEXAS = [
+  { value: "", label: "Todas las ciudades" },
+  ...CIUDADES_TEXAS.map(({ slug, nombre }) => ({ value: slug, label: nombre })),
+];
+const GENEROS_VIVIR = [
+  { value: "", label: "Todos los géneros" },
+  ...FORMATOS_VIVIR.filter(([value]) => value !== "evento_destacado").map(([value, label]) => ({ value, label })),
+];
 const NUEVA_NOTA_POR_MARCA = {
   comer: "/dashboard/nota/nueva",
   texas: "/dashboard-sur-de-texas/notas/nueva",
   vivir: "/dashboard-vivir-convivir/notas/nueva",
+  b2b: "/dashboard/nota/nueva?tipo=B2B",
 };
 
-import useDebounce from "../../../../hooks/useDebounce";
 
 // Componente de fallback para lazy loading
 const LazyFallback = () => (
@@ -129,7 +152,13 @@ const VISTAS_SUPERADMIN = ["usuarios", "todob2b", "usuarios_b2b", "citas_b2b", "
 const CLAVES_MICROSITIOS = ["proveedores_eventos", "mis_restaurantes", "restaurante_link"];
 const CLAVES_AGENDA = ["eventos_vc"];
 const CLAVES_DESCUENTOS = ["cupones"];
-const CLAVES_REVISTA = ["tematicas", "revista_vc"];
+// Vista de la revista digital de cada marca
+const REVISTA_POR_MARCA = { comer: "tematicas", vivir: "revista_vc" };
+const CLAVES_REVISTA = Object.values(REVISTA_POR_MARCA);
+
+// Newsletter: el banner y las campañas viven en la misma pantalla; los correos se separan por marca (?marca=)
+const CLAVES_NEWSLETTER = ["newsletter", "correos"];
+const MARCAS_NEWSLETTER = MARCAS_NOTAS.filter(({ id }) => id === "comer" || id === "vivir");
 // Noticias y Entrevistas (lo que llega de clientes) viven en "Contenidos de clientes".
 const CLAVES_CONTENIDOS_CLIENTES = ["centro", "entrevistas"];
 const CLAVES_OTROS = [
@@ -248,11 +277,17 @@ const ListaNotas = () => {
   const [tipoCliente, setTipoCliente] = useState("");
   const [formatoNota, setFormatoNota] = useState("");
   const [autor, setAutor] = useState("");
+  // En Sur de Texas el "Tipo de nota" es la ciudad
+  const [ciudadTexas, setCiudadTexas] = useState("");
+  // Vivir & Convivir tiene sus propias categorías, géneros y autores
+  const [tipoVivir, setTipoVivir] = useState("");
+  const [generoVivir, setGeneroVivir] = useState("");
+  const [autorVivir, setAutorVivir] = useState("");
+  const [autoresVivir, setAutoresVivir] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [fechaRange, setFechaRange] = useState({ desde: "", hasta: "" });
   const [vistas, setVistas] = useState("");
   const [ordenVistas, setOrdenVistas] = useState("");
-  const debouncedSearchTerm = useDebounce(searchTerm, 400);
   const [anchorEl, setAnchorEl] = useState(null);
   const [recetaKey, setRecetaKey] = useState(0);
   const [mostrarFormularioReceta, setMostrarFormularioReceta] = useState(false);
@@ -323,6 +358,13 @@ const ListaNotas = () => {
     return MARCAS_NOTAS_IDS.includes(m) ? m : "comer";
   };
   const [marcaNotas, setMarcaNotasInternal] = useState(marcaInicial);
+  const veMarcasNotas = !["colaborador", "vendedor", "b2b"].includes(usuario?.rol);
+  const [totalesNotas, recargarTotalesNotas] = useTotalesNotas(
+    token,
+    veMarcasNotas && vistaActiva === "notas",
+    FILTROS_TOTAL_POR_MARCA,
+  );
+  const totalesInicio = useTotalesInicio(token, veMarcasNotas && vistaActiva === "general");
 
   // Atrás/adelante del navegador: marca y página de Notas también siguen a la URL.
   const ultimaMarcaUrl = useRef(searchParams.get("marca"));
@@ -486,13 +528,13 @@ const ListaNotas = () => {
     const filtros = {};
     if (estado) filtros.estatus = estado;
     if (autor) filtros.autor = autor;
-    if (tipoCliente) {
+    if (tipoCliente && marcaNotas === "comer") {
       const tipoNotaEsperado = mapeoPermisosATipoNota[tipoCliente] || tipoCliente;
       filtros.tipo_nota = tipoNotaEsperado;
     }
     if (formatoNota) filtros.formato_nota = formatoNota;
-    if (debouncedSearchTerm?.trim()) {
-      filtros.q = debouncedSearchTerm.trim();
+    if (searchTerm?.trim()) {
+      filtros.q = searchTerm.trim();
     }
     if (fechaRange.desde) filtros.fecha_desde = fechaRange.desde;
     if (fechaRange.hasta) filtros.fecha_hasta = fechaRange.hasta;
@@ -502,9 +544,12 @@ const ListaNotas = () => {
       filtros.etiqueta = ETIQUETA_SUR_DE_TEXAS;
     } else if (marcaNotas === "comer") {
       filtros.excluir_etiqueta = ETIQUETA_SUR_DE_TEXAS;
+    } else if (marcaNotas === "b2b") {
+      // B2B no es etiqueta sino tipo de nota: manda sobre el filtro "Tipo de nota" (ahí se esconde)
+      filtros.tipo_nota = TIPO_NOTA_B2B;
     }
     return filtros;
-  }, [estado, autor, tipoCliente, formatoNota, debouncedSearchTerm, fechaRange, vistas, ordenVistas, marcaNotas]);
+  }, [estado, autor, tipoCliente, formatoNota, searchTerm, fechaRange, vistas, ordenVistas, marcaNotas]);
 
   const fetchTodasLasNotas = async (usarCache = true) => {
     // Vivir y Convivir usa otra API / componente; no cargar notas de Residente.
@@ -550,7 +595,8 @@ const ListaNotas = () => {
 
       // Construir filtros para la API
       const filtros = buildFiltros();
-      const cacheKey = getCacheKey(paginaActual, filtros);
+      const ciudad = marcaNotas === "texas" ? ciudadTexas : "";
+      const cacheKey = getCacheKey(paginaActual, ciudad ? { ...filtros, ciudad } : filtros);
 
       // Si está en caché y podemos usarla, retornar inmediatamente
       if (usarCache && _isNotasCacheValid(cacheKey)) {
@@ -563,7 +609,9 @@ const ListaNotas = () => {
       }
 
       // Cargar notas con paginación del servidor
-      const data = await notasTodasGet(token, paginaActual, notasPorPagina, "", filtros);
+      const data = ciudad
+        ? await notasTexasPorCiudad(token, paginaActual, notasPorPagina, filtros, ciudad)
+        : await notasTodasGet(token, paginaActual, notasPorPagina, "", filtros);
 
       // Validar respuesta del servidor
       if (!data) {
@@ -603,6 +651,8 @@ const ListaNotas = () => {
         });
       }
 
+
+      if (marcaNotas === "texas") notasFiltradas = await conEtiquetaDeCiudad(notasFiltradas);
 
       // Guardar en caché
       const resultadoCache = {
@@ -666,6 +716,7 @@ const ListaNotas = () => {
     try {
       await notaDelete(id);
       await fetchTodasLasNotas();
+      recargarTotalesNotas();
     } catch (error) {
       alert("Error al eliminar la nota");
     } finally {
@@ -692,10 +743,6 @@ const ListaNotas = () => {
   // Las notas ya vienen paginadas del servidor
   const totalNotasFiltradas = totalNotas;
 
-  // Variables para el cálculo de índices de paginación
-  const inicioIndice = (paginaActual - 1) * notasPorPagina;
-  const finIndice = Math.min(inicioIndice + notasPorPagina, totalNotasFiltradas);
-
   // Recargar notas cuando cambien los filtros, búsqueda, marca o página
   useEffect(() => {
     if (!token) return;
@@ -703,7 +750,7 @@ const ListaNotas = () => {
     // Solo cargar notas, sin prefetch automático para mejorar rendimiento inicial
     fetchTodasLasNotas();
     // eslint-disable-next-line
-  }, [paginaActual, estado, tipoCliente, formatoNota, autor, debouncedSearchTerm, fechaRange, vistas, ordenVistas, marcaNotas, vistaActiva]);
+  }, [paginaActual, estado, tipoCliente, ciudadTexas, formatoNota, autor, searchTerm, fechaRange, vistas, ordenVistas, marcaNotas, vistaActiva]);
 
   // Wrappers para setters que resetean la página y el caché al cambiar filtros
   const handleSetEstado = useCallback((val) => {
@@ -745,6 +792,16 @@ const ListaNotas = () => {
     setOrdenVistas(val);
     setPaginaActual(1);
   }, []);
+
+  const handleSetCiudadTexas = (val) => {
+    setCiudadTexas(val);
+    setPaginaActual(1);
+  };
+
+  const handleSetFiltroVivir = (setFiltro) => (val) => {
+    setFiltro(val);
+    setPaginaActual(1);
+  };
 
   // Ocultar el formulario de recetas cuando se cambia de vista
   useEffect(() => {
@@ -853,18 +910,6 @@ const ListaNotas = () => {
   }, [vistaActiva, usuario, permisosInvitado]);
 
   // Funciones de navegación local
-  const irAPaginaAnterior = () => {
-    if (paginaActual > 1) {
-      setPaginaActual(paginaActual - 1);
-    }
-  };
-
-  const irAPaginaSiguiente = () => {
-    if (paginaActual < totalPaginas) {
-      setPaginaActual(paginaActual + 1);
-    }
-  };
-
   const irAPagina = (pagina) => {
     if (pagina >= 1 && pagina <= totalPaginas) {
       setPaginaActual(pagina);
@@ -1028,7 +1073,7 @@ const ListaNotas = () => {
     },
     {
       key: "buscador",
-      label: "Buscador",
+      label: "Qué busca el público",
       icon: <FaMagnifyingGlass className="mr-2" />,
     },
     {
@@ -1038,7 +1083,7 @@ const ListaNotas = () => {
     },
     {
       key: "mediainc",
-      label: "Media Inc",
+      label: "www.mediainc.net",
       icon: <IoNewspaper className="mr-2" />,
     },
   ];
@@ -1118,7 +1163,6 @@ const ListaNotas = () => {
     "vetados",
   ];
   const CLAVES_CORREOS = ["reportes_correos"];
-  const CLAVES_NEWSLETTER = ["newsletter", "correos"];
   const opcionesMetricas = CLAVES_METRICAS
     .map((key) => menuOptions.find((option) => option.key === key))
     .filter(Boolean);
@@ -1335,6 +1379,40 @@ const ListaNotas = () => {
   const esInterno = esAdmin || esResidente;
   const puedeElegirMenu = esInterno && muestraGeneral;
   const mostrarSidebar = puedeElegirMenu && menuV2;
+  // Notas, Revista digital y Newsletter van sin título, buscador del dashboard ni Volver: para salir de la
+  // sección o de la cuenta está el menú de perfil del header. Colaborador conserva su encabezado.
+  const encabezadoLimpio =
+    (vistaActiva === "notas" || CLAVES_REVISTA.includes(vistaActiva) || CLAVES_NEWSLETTER.includes(vistaActiva)) &&
+    usuario?.rol !== "colaborador";
+
+  // Switch de versión del menú (solo equipo interno): en Notas, Revista y Newsletter va arriba del botón amarillo; en lo demás, en el encabezado.
+  const switchMenu = puedeElegirMenu && (
+    <label
+      className="relative flex shrink-0 items-center gap-2 whitespace-nowrap cursor-pointer select-none"
+      title={menuV2 ? "Menú lateral. Desactívalo para ver el menú en tarjetas" : "Menú en tarjetas. Actívalo para ver el menú lateral"}
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        checked={menuV2}
+        onChange={alternarMenuV2}
+        className="sr-only peer"
+      />
+      <span className="relative w-11 h-6 rounded-full bg-gray-400 transition peer-checked:bg-black peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-black after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+      {/* Misma tipografía que "Anúnciate" del header */}
+      <span className="font-roman text-[9px] uppercase leading-[1] tracking-wide text-black">
+        Menú principal
+      </span>
+    </label>
+  );
+
+  // Columnas laterales iguales: las marcas quedan al centro aunque el switch esté a la izquierda, arriba del botón amarillo
+  const filaMarcas = (selector) => (
+    <div className="flex flex-col items-center gap-3 lg:grid lg:grid-cols-[minmax(135px,1fr)_minmax(0,740px)_minmax(135px,1fr)] lg:items-end">
+      <div className="w-full lg:col-start-2 lg:row-start-1">{selector}</div>
+      <div className="self-start lg:col-start-1 lg:row-start-1 lg:self-end">{switchMenu}</div>
+    </div>
+  );
 
   const tarjeta = (key, label) => {
     const t = seccionesInicio.find((item) => item.key === key);
@@ -1348,7 +1426,8 @@ const ListaNotas = () => {
       label: label || option.label,
       descripcion,
       icon: option.icon,
-      activa: vistaActiva === option.key,
+      // Crear evento no tiene botón propio: se abre desde Dashboard Eventos
+      activa: vistaActiva === option.key || (key === "eventos_dashboard" && vistaActiva === "evento_nuevo"),
       onClick: () => abrirOpcionMenu(option),
     };
   };
@@ -1364,12 +1443,12 @@ const ListaNotas = () => {
             tarjeta("notas", "Noticias / Ideas / PACKS"),
             tarjeta("tematicas", "Revista digital"),
             tarjeta("newsletter"),
+            tarjeta("descuentos"),
             tarjeta("agenda"),
             deOpcion("eventos_dashboard"),
-            deOpcion("evento_nuevo"),
             deOpcion("videos", "Videos editoriales", "Revista digital / Comer&Beber"),
             deOpcion("comunidad"),
-            deOpcion("mediainc", "MediaInc"),
+            deOpcion("mediainc", "www.mediainc.net"),
             tarjeta("infografias"),
             deOpcion("descargas_b2c"),
             tarjeta("recetas"),
@@ -1382,7 +1461,6 @@ const ListaNotas = () => {
             tarjeta("micrositios"),
             deOpcion("entrevistas", "Entrevistas", "Entrevistas de los clientes creadas desde su dashboard"),
             deOpcion("centro", "Noticias", "Notas de los clientes creadas desde su dashboard"),
-            tarjeta("descuentos"),
           ],
         },
         {
@@ -1423,6 +1501,8 @@ const ListaNotas = () => {
         })
         .filter((grupo) => grupo.items.length > 0)
     : [];
+
+  const botonBuscador = gruposMenu.flatMap((grupo) => grupo.items).find((item) => item.key === "buscador");
 
   // Vivir carga su propio listado; no bloquear toda la pantalla con skeleton/error de /notas/todas.
   if (cargando && marcaNotas !== "vivir" && vistaActiva === "notas") {
@@ -1531,14 +1611,24 @@ const ListaNotas = () => {
 
       {/* Encabezado */}
       <div className="flex flex-col gap-5 justify-between">
-        <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold text-black rounded-2xl py-1">
-            Dashboard de Administración
+        {/* Columnas laterales iguales: el título queda al centro de la pantalla aunque haya botones a la derecha */}
+        <div className="flex flex-col items-center gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
+          <h1
+            className={
+              encabezadoLimpio
+                ? "sr-only"
+                : "text-4xl sm:text-6xl font-bold uppercase leading-none tracking-[0.01em] text-black text-center py-2 lg:col-start-2 lg:row-start-1"
+            }
+          >
+            {/* Como el logo de residente.mx: inclinada y extra gruesa (la sombra pegada la engrosa: no hay archivo de fuente Black) */}
+            <span className="inline-block font-grotesk" style={{ transform: "skewX(-12deg)", textShadow: "0.014em 0, -0.014em 0, 0 0.014em, 0 -0.014em" }}>
+              Master Panel
+            </span>
           </h1>
 
           {/* Credenciales - solo para invitados y colaboradores */}
           {(credencialesNuevas || (usuario && (usuario.rol?.toLowerCase() === "invitado" || usuario.rol?.toLowerCase() === "colaborador"))) && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 lg:col-start-1 lg:row-start-1 lg:justify-start">
               <p className="text-sm text-black font-roman">
                 <span className="font-bold">Usuario:</span> {credencialesNuevas?.nombre_usuario || usuario?.nombre_usuario}
               </p>
@@ -1549,26 +1639,8 @@ const ListaNotas = () => {
           )}
 
           {usuario && (
-            <div className="flex items-center gap-5">
-              {/* Switch de versión del menú: solo equipo interno */}
-              {puedeElegirMenu && (
-                <label
-                  className="flex items-center gap-2 cursor-pointer select-none"
-                  title={menuV2 ? "Menú v2 (lateral). Desactívalo para volver al menú v1 (tarjetas)" : "Menú v1 (tarjetas). Actívalo para usar el menú v2"}
-                >
-                  <span className="text-sm font-bold text-black font-roman">
-                    Menú {menuV2 ? "v2" : "v1"}
-                  </span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={menuV2}
-                    onChange={alternarMenuV2}
-                    className="sr-only peer"
-                  />
-                  <span className="relative w-11 h-6 rounded-full bg-gray-400 transition peer-checked:bg-black peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-black after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
-                </label>
-              )}
+            <div className="flex items-center gap-5 lg:col-start-3 lg:row-start-1 lg:justify-self-end">
+              {!encabezadoLimpio && switchMenu}
               {/* Botón Editar Perfil - para colaboradores */}
               {usuario.rol?.toLowerCase() === "colaborador" && (
                 <button
@@ -1591,30 +1663,36 @@ const ListaNotas = () => {
                   Editar mi perfil
                 </button>
               )}
-              <button
-                onClick={() => {
-                  saveToken(null);
-                  saveUsuario(null);
-                  navigate("/registro");
-                }}
-                className="inline-flex items-center px-4 py-2 bg-red-600 text-white shadow hover:bg-red-700 transition text-sm font-bold cursor-pointer rounded-xl"
-                title="Cerrar sesión"
-              >
-                Cerrar sesión
-              </button>
             </div>
           )}
         </div>
 
         {/* Buscador «¿Cómo hago…?»: responde con el mapa del dashboard (data/mapaDashboard.js) */}
-        {menuOptions.length > 0 && (
-          <AyudaDashboard
-            opcionesDisponibles={menuOptions.map((option) => option.key)}
-            rol={usuario?.rol?.toLowerCase()}
-            permisos={usuario?.permisos}
-            onAbrirVista={(clave) => (clave === "general" ? setVistaActiva("general") : abrirOpcionMenu({ key: clave }))}
-            onIrARuta={(ruta) => navigate(ruta)}
-          />
+        {menuOptions.length > 0 && !encabezadoLimpio && (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 max-w-xl flex-1 basis-72">
+              <AyudaDashboard
+                opcionesDisponibles={menuOptions.map((option) => option.key)}
+                rol={usuario?.rol?.toLowerCase()}
+                permisos={usuario?.permisos}
+                onAbrirVista={(clave) => (clave === "general" ? setVistaActiva("general") : abrirOpcionMenu({ key: clave }))}
+                onIrARuta={(ruta) => navigate(ruta)}
+              />
+            </div>
+            {/* "Qué busca el público": en el inicio va aquí, en chico, en vez de su cuadro */}
+            {vistaActiva === "general" && botonBuscador && (
+              <button
+                type="button"
+                onClick={botonBuscador.onClick}
+                className="flex h-10 shrink-0 items-center gap-2.5 rounded-xl bg-white pl-1.5 pr-4 shadow-sm ring-1 ring-black/10 transition hover:ring-2 hover:ring-blue-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#fff200] text-black">
+                  {isValidElement(botonBuscador.icon) && cloneElement(botonBuscador.icon, { className: "text-xs" })}
+                </span>
+                <span className="whitespace-nowrap text-sm font-semibold uppercase text-gray-900">{botonBuscador.label}</span>
+              </button>
+            )}
+          </div>
         )}
 
         {/* Menú de pestañas - Solo mostrar si hay más de 1 opción */}
@@ -1729,7 +1807,7 @@ const ListaNotas = () => {
           />
         )}
         <div className={mostrarSidebar ? "flex-1 min-w-0 w-full space-y-6" : "contents"}>
-      {usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b" && vistaActiva !== "general" && !mostrarSidebar && (
+      {usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b" && vistaActiva !== "general" && !mostrarSidebar && !encabezadoLimpio && (
         <div>
           <button
             type="button"
@@ -1753,13 +1831,19 @@ const ListaNotas = () => {
                     </span>
                   </h2>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {grupo.items.map((item) => (
+                    {grupo.items.filter((item) => item.key !== "buscador").map((item) => (
                       <button
                         key={item.key}
                         type="button"
                         onClick={item.onClick}
                         className="group relative hover:z-20 focus-visible:z-20 flex items-center gap-4 rounded-2xl bg-white px-5 py-5 text-left shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-blue-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
                       >
+                        {/* Total en la esquina de arriba a la derecha, dentro del cuadro */}
+                        {totalesInicio[item.key] && (
+                          <span className="absolute right-4 top-1.5 text-[11px] font-bold uppercase leading-4 tabular-nums whitespace-nowrap text-black">
+                            {totalesInicio[item.key]}
+                          </span>
+                        )}
                         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#fff200] text-black">
                           {isValidElement(item.icon) && cloneElement(item.icon, { className: "text-lg" })}
                         </span>
@@ -1787,25 +1871,16 @@ const ListaNotas = () => {
         )}
         {vistaActiva === "notas" && (
           <>
-            {/* Toolbar Notas: búsqueda siempre visible | marcas | Nueva Nota */}
+            {/* Toolbar Notas: marcas arriba | Nueva Nota, filtros y búsqueda abajo */}
             <div className="mb-6 space-y-3">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
-                  <div className="w-full max-w-sm shrink-0">
-                    <SearchNotasLocal
-                      searchTerm={searchTerm}
-                      setSearchTerm={handleSetSearchTerm}
-                    />
-                  </div>
+              {veMarcasNotas &&
+                filaMarcas(
+                  <SelectorMarcasNotas marcaActiva={marcaNotas} onChange={setMarcaNotas} totales={totalesNotas} />,
                 )}
 
-                {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
-                  <div className="min-w-0 flex-1 flex justify-center lg:justify-start">
-                    <SelectorMarcasNotas marcaActiva={marcaNotas} onChange={setMarcaNotas} />
-                  </div>
-                )}
-
-                <div className="flex shrink-0 items-center gap-2 lg:ml-auto">
+              {/* Si no cabe todo (p. ej. con el menú lateral), el buscador baja */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div className={`flex shrink-0 items-center gap-2 ${usuario?.rol === "colaborador" ? "ml-auto" : ""}`}>
                   {usuario?.rol === "colaborador" ? (
                     <Suspense fallback={
                       <div className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg">
@@ -1819,7 +1894,7 @@ const ListaNotas = () => {
                     (usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
                       <Link
                         to={NUEVA_NOTA_POR_MARCA[marcaNotas] || NUEVA_NOTA_POR_MARCA.comer}
-                        className="inline-flex items-center px-4 py-2.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 rounded-xl shadow-sm"
+                        className="inline-flex items-center px-4 py-2.5 text-sm font-medium text-black bg-[#fff200] hover:bg-[#e6da00] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black rounded-xl shadow-sm"
                       >
                         <svg
                           className="-ml-0.5 mr-2 h-5 w-5"
@@ -1838,18 +1913,65 @@ const ListaNotas = () => {
                     )
                   )}
                 </div>
-              </div>
 
-              {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && marcaNotas !== "vivir" && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <FiltroEstadoNota estado={estado} setEstado={handleSetEstado} />
-                  <FiltroTipoCliente tipoCliente={tipoCliente} setTipoCliente={handleSetTipoCliente} />
-                  <FiltroFormatoNota formatoNota={formatoNota} setFormatoNota={handleSetFormatoNota} />
-                  <FiltroAutor autor={autor} setAutor={handleSetAutor} />
-                  <FiltroFechas fechaRange={fechaRange} setFechaRange={handleSetFechaRange} />
-                  <FiltroVistas vistas={vistas} setVistas={handleSetVistas} ordenVistas={ordenVistas} setOrdenVistas={handleSetOrdenVistas} />
-                </div>
-              )}
+                {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FiltroEstadoNota estado={estado} setEstado={handleSetEstado} />
+                    <FiltroVistas vistas={vistas} setVistas={handleSetVistas} ordenVistas={ordenVistas} setOrdenVistas={handleSetOrdenVistas} />
+                    <FiltroFechas fechaRange={fechaRange} setFechaRange={handleSetFechaRange} />
+                    {marcaNotas === "vivir" ? (
+                      <>
+                        <FiltroFormatoNota
+                          id="tipo-vivir"
+                          nombre="Tipo de nota"
+                          opciones={TIPOS_VIVIR}
+                          formatoNota={tipoVivir}
+                          setFormatoNota={handleSetFiltroVivir(setTipoVivir)}
+                        />
+                        <FiltroFormatoNota
+                          opciones={GENEROS_VIVIR}
+                          formatoNota={generoVivir}
+                          setFormatoNota={handleSetFiltroVivir(setGeneroVivir)}
+                        />
+                        <FiltroAutor
+                          opciones={[
+                            { value: "", label: "Todos los autores" },
+                            ...autoresVivir.map((nombre) => ({ value: nombre, label: nombre })),
+                          ]}
+                          autor={autorVivir}
+                          setAutor={handleSetFiltroVivir(setAutorVivir)}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        {marcaNotas === "texas" && (
+                          <FiltroFormatoNota
+                            id="ciudad-texas"
+                            nombre="Tipo de nota"
+                            opciones={TIPOS_TEXAS}
+                            formatoNota={ciudadTexas}
+                            setFormatoNota={handleSetCiudadTexas}
+                          />
+                        )}
+                        {marcaNotas === "comer" && (
+                          <FiltroTipoCliente tipoCliente={tipoCliente} setTipoCliente={handleSetTipoCliente} />
+                        )}
+                        <FiltroFormatoNota formatoNota={formatoNota} setFormatoNota={handleSetFormatoNota} />
+                        <FiltroAutor autor={autor} setAutor={handleSetAutor} />
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {(usuario?.rol !== "colaborador" && usuario?.rol !== "vendedor" && usuario?.rol !== "b2b") && (
+                  <div className="ml-auto min-w-[220px] max-w-[360px] flex-1">
+                    <SearchNotasLocal
+                      searchTerm={searchTerm}
+                      setSearchTerm={handleSetSearchTerm}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {usuario?.rol === "colaborador" ? (
@@ -1859,17 +1981,29 @@ const ListaNotas = () => {
               </Suspense>
             ) : marcaNotas === "vivir" ? (
               <Suspense fallback={<LazyFallback />}>
-                <ListaEventosColaboradores
-                  modo="notas"
-                  busquedaExterna={searchTerm}
-                  esconderCampoBusqueda
+                <ListaNotasVivir
+                  token={token}
+                  filtros={{
+                    estado,
+                    vistas,
+                    ordenVistas,
+                    fechaRange,
+                    categoria: tipoVivir,
+                    formato: generoVivir,
+                    autor: autorVivir,
+                    busqueda: searchTerm,
+                  }}
+                  pagina={paginaActual}
+                  porPagina={notasPorPagina}
+                  onIrAPagina={setPaginaActual}
+                  onAutores={setAutoresVivir}
                 />
               </Suspense>
             ) : (
-              // Comer y Beber / Sur de Texas: lista de notas de Residente
+              // Comer y Beber / Sur de Texas / B2B: lista de notas de Residente
               <>
                 {!notas || notas.length === 0 ? (
-                  (searchTerm || estado || autor || tipoCliente || fechaRange.desde || fechaRange.hasta) ? (
+                  (searchTerm || estado || autor || tipoCliente || ciudadTexas || fechaRange.desde || fechaRange.hasta) ? (
                     <div className="text-center py-12">
                       <div className="text-gray-500 text-lg">
                         {searchTerm
@@ -1998,94 +2132,21 @@ const ListaNotas = () => {
                         <NotaCard
                           key={nota.id}
                           nota={nota}
+                          etiqueta={nota.etiqueta}
                           onEliminar={eliminarNota}
                           eliminando={eliminando}
                         />
                       ))}
                     </div>
 
-                    {/* Información de resultados y paginación */}
-                    <div className="flex flex-col items-center mt-8 space-y-4">
-                      {/* Información de paginación */}
-                      <div className="text-sm text-gray-600">
-                        Mostrando {inicioIndice + 1} - {finIndice} de{" "}
-                        {totalNotasFiltradas} notas
-                        {searchTerm && ` (filtradas por "${searchTerm}")`}
-                      </div>
-
-                      {/* Navegación de páginas */}
-                      {totalPaginas > 1 && (
-                        <div className="flex items-center space-x-2">
-                          {/* Botón anterior */}
-                          <button
-                            onClick={irAPaginaAnterior}
-                            disabled={paginaActual === 1}
-                            className={`px-4 py-2 text-sm font-medium rounded-lg ${paginaActual === 1
-                              ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                              : "bg-white text-gray-700 hover:bg-gray-50 border border-gray-300"
-                              }`}
-                          >
-                            ← Anterior
-                          </button>
-
-                          {/* Números de página */}
-                          <div className="flex space-x-1">
-                            {Array.from(
-                              { length: totalPaginas },
-                              (_, i) => i + 1
-                            ).map((numero) => {
-                              const mostrarPagina =
-                                numero === 1 ||
-                                numero === totalPaginas ||
-                                (numero >= paginaActual - 2 &&
-                                  numero <= paginaActual + 2);
-
-                              if (!mostrarPagina) {
-                                if (
-                                  numero === paginaActual - 3 ||
-                                  numero === paginaActual + 3
-                                ) {
-                                  return (
-                                    <span
-                                      key={numero}
-                                      className="px-2 py-2 text-gray-400"
-                                    >
-                                      ...
-                                    </span>
-                                  );
-                                }
-                                return null;
-                              }
-
-                              return (
-                                <button
-                                  key={numero}
-                                  onClick={() => irAPagina(numero)}
-                                  className={`px-3 py-2 text-sm font-medium rounded-lg ${numero === paginaActual
-                                    ? "bg-blue-600 text-white"
-                                    : "bg-white text-gray-700 hover:bg-gray-50 border border-gray-300"
-                                    }`}
-                                >
-                                  {numero}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {/* Botón siguiente */}
-                          <button
-                            onClick={irAPaginaSiguiente}
-                            disabled={paginaActual === totalPaginas}
-                            className={`px-4 py-2 text-sm font-medium rounded-lg ${paginaActual === totalPaginas
-                              ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                              : "bg-white text-gray-700 hover:bg-gray-50 border border-gray-300"
-                              }`}
-                          >
-                            Siguiente →
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <PaginacionNotas
+                      pagina={paginaActual}
+                      totalPaginas={totalPaginas}
+                      total={totalNotasFiltradas}
+                      porPagina={notasPorPagina}
+                      busqueda={searchTerm}
+                      onIrAPagina={irAPagina}
+                    />
                   </>
                 )}
               </>
@@ -2139,16 +2200,19 @@ const ListaNotas = () => {
           </Suspense>
         )}
 
-        {(vistaActiva === "newsletter" || vistaActiva === "correos") && (
-          <div className="space-y-4">
-            {/* Banner del newsletter y campañas en una sola interfaz (ya sin pestañas). */}
+        {CLAVES_NEWSLETTER.includes(vistaActiva) && (
+          <div className="space-y-3">
+            {filaMarcas(
+              <SelectorMarcasNotas
+                etiqueta="Newsletter"
+                marcas={MARCAS_NEWSLETTER}
+                marcaActiva={marcaNotas === "vivir" ? "vivir" : "comer"}
+                onChange={setMarcaNotas}
+              />,
+            )}
+            {/* Campañas de la marca elegida; el banner del newsletter se abre con su botón. */}
             <Suspense fallback={<LazyFallback />}>
-              <div className="space-y-10">
-                <div className="text-center text-lg">
-                  <FormNewsletter />
-                </div>
-                <CampanasNewsletter />
-              </div>
+              <CampanasNewsletter marca={marcaNotas === "vivir" ? "vivir" : "comer"} />
             </Suspense>
           </div>
         )}
@@ -2365,37 +2429,27 @@ const ListaNotas = () => {
         )}
 
         {CLAVES_REVISTA.includes(vistaActiva) && (
-          <div className="space-y-4">
-            <nav aria-label="Revista digital" className="flex flex-wrap items-center gap-2">
-              {CLAVES_REVISTA.map((key) => menuOptions.find((option) => option.key === key))
-                .filter(Boolean)
-                .map((option) => {
-                  const activa = vistaActiva === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => setVistaActiva(option.key)}
-                      aria-pressed={activa}
-                      className={`inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                        activa
-                          ? "bg-white text-gray-900 shadow-sm ring-2 ring-blue-500"
-                          : "bg-white/70 text-gray-500 ring-1 ring-black/10 hover:bg-white hover:text-gray-800"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-            </nav>
+          <div className="space-y-3">
+            {filaMarcas(
+              <SelectorMarcasNotas
+                etiqueta="Revista digital"
+                marcas={MARCAS_NOTAS.filter(({ id }) =>
+                  menuOptions.some((option) => option.key === REVISTA_POR_MARCA[id]),
+                )}
+                marcaActiva={vistaActiva === REVISTA_POR_MARCA.vivir ? "vivir" : "comer"}
+                onChange={(marca) => setVistaActiva(REVISTA_POR_MARCA[marca])}
+              />,
+            )}
             {vistaActiva === "tematicas" && (
               <Suspense fallback={<LazyFallback />}>
-                <TematicasDashboard />
+                <TematicasDashboard key="comer" sinTitulo />
               </Suspense>
             )}
             {vistaActiva === "revista_vc" && (
               <Suspense fallback={<LazyFallback />}>
                 <TematicasDashboard
+                  key="vivir"
+                  sinTitulo
                   medio="vivir-convivir"
                   notaEditarBase="/dashboard-vivir-convivir/notas/editar"
                 />

@@ -4,15 +4,22 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 
-const opciones = [
-    { value: '', label: 'Todos los formatos' },
+const OPCIONES_FORMATO = [
+    { value: '', label: 'Todos los géneros' },
     { value: 'recomendacion', label: 'Recomendación' },
     { value: 'noticia', label: 'Noticia' },
     { value: 'reflexion', label: 'Reflexión' },
     { value: 'favoritos', label: 'Favoritos' },
 ];
 
-export default function FiltroFormatoNota({ formatoNota, setFormatoNota }) {
+// opciones, nombre e id permiten reusarlo en Vivir & Convivir (categorías y formatos propios).
+export default function FiltroFormatoNota({
+    formatoNota,
+    setFormatoNota,
+    opciones = OPCIONES_FORMATO,
+    nombre = 'Género',
+    id = 'formato-nota',
+}) {
     const [anchorEl, setAnchorEl] = React.useState(null);
     const open = Boolean(anchorEl);
 
@@ -24,13 +31,13 @@ export default function FiltroFormatoNota({ formatoNota, setFormatoNota }) {
         if (typeof value === 'string') setFormatoNota(value);
     };
 
-    const labelActual = opciones.find(op => op.value === formatoNota)?.label || 'Todos los formatos';
+    const labelActual = (formatoNota && opciones.find(op => op.value === formatoNota)?.label) || nombre;
 
     return (
         <div>
             <Button
-                id="formato-nota-button"
-                aria-controls={open ? 'formato-nota-menu' : undefined}
+                id={`${id}-button`}
+                aria-controls={open ? `${id}-menu` : undefined}
                 aria-haspopup="true"
                 aria-expanded={open ? 'true' : undefined}
                 onClick={handleClick}
@@ -42,11 +49,11 @@ export default function FiltroFormatoNota({ formatoNota, setFormatoNota }) {
                     fontWeight: 'bold',
                     fontSize: '0.8750rem',
                     borderRadius: '0.75rem',
-                    paddingLeft: '1rem',
-                    paddingRight: '1rem',
+                    paddingLeft: '0.75rem',
+                    paddingRight: '0.75rem',
                     paddingTop: '0.3rem',
                     paddingBottom: '0.3rem',
-                    minWidth: 160,
+                    minWidth: 0,
                     textTransform: 'none',
                     boxShadow: 'none',
                     '&:hover': {
@@ -58,15 +65,15 @@ export default function FiltroFormatoNota({ formatoNota, setFormatoNota }) {
                 }}
             >
                 {labelActual}
-                <ArrowDropDownIcon sx={{ ml: 1 }} />
+                <ArrowDropDownIcon sx={{ ml: 0.25 }} />
             </Button>
             <Menu
-                id="formato-nota-menu"
+                id={`${id}-menu`}
                 anchorEl={anchorEl}
                 open={open}
                 onClose={() => handleClose()}
                 MenuListProps={{
-                    'aria-labelledby': 'formato-nota-button',
+                    'aria-labelledby': `${id}-button`,
                 }}
             >
                 {opciones.map(op => (
