@@ -128,6 +128,11 @@ function moverBloqueA(arr, from, to) {
   return copia;
 }
 
+// Límites del logo del correo: deben coincidir con templateService.js del servicio mail.
+const LOGO_ANCHO_DEFAULT = 300;
+const LOGO_ANCHO_MIN = 120;
+const LOGO_ANCHO_MAX = 540;
+
 // ── Componente: Bloque Nota ──────────────────────────────────────────────────
 
 const BloqueNota = ({ bloque, idx, total, onChange, onQuitar, onMover, plantilla }) => {
@@ -1142,6 +1147,8 @@ const NuevaCampana = () => {
   const [fuentesDisponibles, setFuentesDisponibles] = useState([]);
 
   const debouncedForm = useDebounce(form, 400);
+  const esLogoActivo = form.tema?.logo_activo !== false;
+  const logoAncho = form.tema?.logo_ancho || LOGO_ANCHO_DEFAULT;
 
   useEffect(() => {
     if (!marca) return;
@@ -1489,6 +1496,41 @@ const NuevaCampana = () => {
                 </select>
               </div>
             </div>
+
+            {form.plantilla === "editorial" && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Logo Residente.mx</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={esLogoActivo}
+                    aria-label="Mostrar logo Residente.mx"
+                    onClick={() => setForm((p) => ({ ...p, tema: { ...p.tema, logo_activo: !esLogoActivo } }))}
+                    className={`relative w-10 h-6 rounded-full transition cursor-pointer ${esLogoActivo ? "bg-black" : "bg-gray-300"}`}
+                  >
+                    <span className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${esLogoActivo ? "translate-x-4" : ""}`} />
+                  </button>
+                </div>
+                {esLogoActivo && (
+                  <div className="flex items-center gap-2 mt-2">
+                    <span className="text-[11px] text-gray-500">Chico</span>
+                    <input
+                      type="range"
+                      min={LOGO_ANCHO_MIN}
+                      max={LOGO_ANCHO_MAX}
+                      step={10}
+                      value={logoAncho}
+                      aria-label="Tamaño del logo"
+                      onChange={(e) => setForm((p) => ({ ...p, tema: { ...p.tema, logo_ancho: Number(e.target.value) } }))}
+                      className="flex-1 min-w-0 accent-black cursor-pointer"
+                    />
+                    <span className="text-[11px] text-gray-500">Grande</span>
+                    <span className="text-[11px] font-mono w-11 text-right">{logoAncho}px</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
