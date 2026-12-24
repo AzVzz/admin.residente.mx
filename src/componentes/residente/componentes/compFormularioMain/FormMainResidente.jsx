@@ -227,12 +227,13 @@ const FormMainResidente = () => {
   // ★ Etiquetas editoriales ya usadas en otras notas (api/notas/etiquetas).
   // Se muestran como sugerencias clickeables en el campo "# Etiquetas" para
   // reutilizarlas con un clic y no escribirlas a mano (evita typos).
-  const [etiquetasExistentes, setEtiquetasExistentes] = useState([]);
+  // "guias de autor" va siempre: alimenta el cuadro Guías de autor del main de Sur de Texas.
+  const [etiquetasExistentes, setEtiquetasExistentes] = useState(["guias de autor"]);
   useEffect(() => {
     fetch(`${urlApi}api/notas/etiquetas`)
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        if (Array.isArray(data)) setEtiquetasExistentes(data);
+        if (Array.isArray(data)) setEtiquetasExistentes([...new Set(["guias de autor", ...data])]);
       })
       .catch(() => {});
   }, []);
