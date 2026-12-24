@@ -77,6 +77,13 @@ const RegistroB2BConPlanes = ({ modoPrueba = false }) => {
   console.log("   📋 Debería mostrar formulario:", paymentSuccess && savedPlan);
   console.log("   🧪 modoPrueba:", modoPrueba);
 
+  // Regresó sin pagar y el backend ofreció la segunda pasarela (lo guarda FormMain).
+  const [pagoAlternoUrl] = useState(() =>
+    searchParams.get("payment_canceled") === "true"
+      ? localStorage.getItem("b2b_pago_alterno_url")
+      : null,
+  );
+
   const [procesandoPago, setProcesandoPago] = useState(paymentSuccess);
   const [mensajeProceso, setMensajeProceso] = useState(
     "Verificando tu pago...",
@@ -344,6 +351,7 @@ const RegistroB2BConPlanes = ({ modoPrueba = false }) => {
         localStorage.removeItem("b2b_stripe_session_id");
         localStorage.removeItem("b2b_form_data");
         localStorage.removeItem("b2b_plan_seleccionado");
+        localStorage.removeItem("b2b_pago_alterno_url");
 
         setMensajeProceso("¡Listo! Redirigiendo...");
         await new Promise((r) => setTimeout(r, 500));
@@ -364,6 +372,29 @@ const RegistroB2BConPlanes = ({ modoPrueba = false }) => {
 
     procesarPostPago();
   }, [paymentSuccess]);
+
+  // Antes del gate: al volver del pago, la URL ya no trae la invitación del vendedor.
+  if (pagoAlternoUrl) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <h2 className="text-2xl font-bold mb-4">No se completó tu pago</h2>
+          <p className="text-gray-600 mb-6">
+            Si tu tarjeta no pasó, puedes intentar con otra opción. No tienes que volver a llenar tus datos.
+          </p>
+          <a
+            href={pagoAlternoUrl}
+            className="block w-full py-4 px-4 rounded-md bg-black text-white font-bold text-lg"
+          >
+            Pagar con otra opción
+          </a>
+          <p className="text-gray-600 text-sm mt-6">
+            Si prefieres empezar de nuevo, abre otra vez el enlace de tu vendedor.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // Gate de acceso (después de todos los hooks)
   if (accesoRestringido) {

@@ -871,7 +871,7 @@ const FormMain = ({ planInicial = null, beneficiosSeleccionados = [], nombreRest
       // Guardar el estado del formulario en localStorage antes de ir al checkout
       localStorage.setItem("b2b_form_data", JSON.stringify(formData));
 
-      // Crear sesión de suscripción (Stripe; Quincy se desvía a Conekta en el backend)
+      // Crear sesión de suscripción
       const apiUrl = `${urlApi}api/stripe/create-subscription-session`;
 
       const currentPlanParam = new URLSearchParams(window.location.search).get("plan");
@@ -965,6 +965,12 @@ const FormMain = ({ planInicial = null, beneficiosSeleccionados = [], nombreRest
       const data = await res.json();
 
       if (data.url) {
+        // Segunda pasarela: RegistroB2BConPlanes la ofrece si el cliente regresa sin pagar.
+        if (data.pagoAlternoUrl) {
+          localStorage.setItem("b2b_pago_alterno_url", data.pagoAlternoUrl);
+        } else {
+          localStorage.removeItem("b2b_pago_alterno_url");
+        }
         // Redirigir directamente a Stripe Checkout
         // Stripe manejará la redirección y cuando se complete el pago,
         // redirigirá de vuelta a nuestra successUrl
