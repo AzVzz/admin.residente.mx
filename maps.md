@@ -171,6 +171,7 @@ Métodos: Fetch API (principal) con `Authorization: Bearer ${token}`. Axios solo
 ### Wrappers / Fetchers
 - `RestaurantFetcher.jsx`, `RestaurantPoster.jsx`, `SeccionesDataFetcher.jsx`
 - `ImagenNotaSelector.jsx` — Selector imagen para notas
+- `VideoNotaSelector.jsx` — Video opcional de la nota (sube con `subidasVideoStore`, guarda `video_id`); su miniatura sustituye a la imagen
 
 ---
 

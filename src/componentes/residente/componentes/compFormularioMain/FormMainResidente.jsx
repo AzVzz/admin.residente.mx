@@ -28,6 +28,7 @@ import CategoriasTipoNotaSelector from "./componentes/CategoriasTipoNotaSelector
 import ZonasSelector from "./componentes/ZonasSelector.jsx";
 import ImagenNotaSelector from "./componentes/ImagenNotaSelector.jsx";
 import InstafotoSelector from "./componentes/InstafotoSelector.jsx";
+import VideoNotaSelector from "./componentes/VideoNotaSelector.jsx";
 import BotonSubmitNota from "./componentes/BotonSubmitNota.jsx";
 import AlertaNota from "./componentes/AlertaNota.jsx";
 import StickersNotaSelector from "./componentes/StickersNotaSelector.jsx";
@@ -159,6 +160,7 @@ const FormMainResidente = () => {
       categoriasSeleccionadas: {},
       imagen: null,
       imagen_recorte: null,
+      video_id: null,
       instafoto: null,
       programarInstafoto: false,
       fechaProgramadaInstafoto: "",
@@ -211,6 +213,11 @@ const FormMainResidente = () => {
   const [catalogosCargados, setCatalogosCargados] = useState(false);
   const [imagenActual, setImagenActual] = useState(null);
   const [instafotoActual, setInstafotoActual] = useState(null);
+  const [subiendoVideo, setSubiendoVideo] = useState(false);
+  const [miniaturaVideo, setMiniaturaVideo] = useState(null);
+  // Con video, la imagen de la nota es la miniatura del video.
+  const tieneVideo = Boolean(watch("video_id"));
+  const imagenGuardada = tieneVideo ? miniaturaVideo : imagenActual;
   const [imagenPreview, setImagenPreview] = useState(null);
   const imagenPreviewUrlRef = useRef(null);
   /** Si al cargar la nota ya era la principal de su temática. */
@@ -323,7 +330,7 @@ const FormMainResidente = () => {
   if (!titulo) camposFaltantes.push("título");
   if (!watch("slug")) camposFaltantes.push("slug");
   if (!subtitulo) camposFaltantes.push("subtítulo");
-  if (!imagen && !imagenActual) camposFaltantes.push("imagen");
+  if (!imagen && !imagenActual && !tieneVideo) camposFaltantes.push("imagen o video");
   if (isContenidoVacio(contenido)) camposFaltantes.push("contenido");
   if (!tipoNotaUsuario && !watch("tiposDeNotaSeleccionadas")) {
     camposFaltantes.push("tipo de nota");
@@ -439,12 +446,12 @@ const FormMainResidente = () => {
       imagenPreviewUrlRef.current = url;
     } else if (imagen) {
       setImagenPreview(imagen);
-    } else if (imagenActual) {
-      setImagenPreview(imagenActual);
+    } else if (imagenGuardada) {
+      setImagenPreview(imagenGuardada);
     } else {
       setImagenPreview(null);
     }
-  }, [imagen, imagenActual]);
+  }, [imagen, imagenGuardada]);
 
   useEffect(() => {
     // Limpia la URL anterior si existe
@@ -459,12 +466,12 @@ const FormMainResidente = () => {
       imagenPreviewUrlRef.current = url;
     } else if (imagen) {
       setImagenPreview(imagen);
-    } else if (imagenActual) {
-      setImagenPreview(imagenActual);
+    } else if (imagenGuardada) {
+      setImagenPreview(imagenGuardada);
     } else {
       setImagenPreview(null);
     }
-  }, [imagen, imagenActual]);
+  }, [imagen, imagenGuardada]);
 
   // Cargar catálogos
   useEffect(() => {
@@ -629,8 +636,10 @@ const FormMainResidente = () => {
             fechaProgramadaInstafoto: fechaProgramadaInstafoto,
             smart_tags: data.smart_tags || [],
             etiquetas: data.etiquetas || [],
+            video_id: data.video_id ?? null,
           });
-          setImagenActual(data.imagen || null);
+          // Si trae video, esa imagen es su miniatura: al quitarlo se va con él.
+          setImagenActual(data.video_id ? null : data.imagen || null);
           setInstafotoActual(data.insta_imagen || null);
 
           // Si esta nota es la destacada de su temática, marcar el checkbox.
@@ -690,7 +699,7 @@ const FormMainResidente = () => {
     // Determinar el estado de la nota según los permisos del usuario y si falta imagen
     let estadoFinal;
     if (
-      (!data.imagen && !imagenActual) ||
+      (!data.imagen && !imagenActual && !data.video_id) ||
       !data.titulo ||
       !data.subtitulo ||
       !data.contenido
@@ -796,6 +805,7 @@ const FormMainResidente = () => {
         etiquetas: data.etiquetas?.length ? data.etiquetas : null,
         formato_nota: data.formato_nota || null,
         tematica_id: data.tematica_id ? parseInt(data.tematica_id, 10) : null,
+        video_id: data.video_id ?? null,
       };
 
       // Solo incluir fechaProgramada si es guardado "actualizada"
@@ -1083,13 +1093,21 @@ const FormMainResidente = () => {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 pb-4">
-                  <ImagenNotaSelector
-                    imagenActual={imagenActual}
-                    notaId={notaId}
-                    onImagenEliminada={() => setImagenActual(null)}
-                  />
+                  <div className="space-y-4">
+                    {!tieneVideo && (
+                      <ImagenNotaSelector
+                        imagenActual={imagenActual}
+                        notaId={notaId}
+                        onImagenEliminada={() => setImagenActual(null)}
+                      />
+                    )}
+                    <VideoNotaSelector
+                      onSubiendo={setSubiendoVideo}
+                      onMiniatura={setMiniaturaVideo}
+                    />
+                  </div>
                   <InstafotoSelector
-                    imagenActual={imagenActual}
+                    imagenActual={imagenGuardada}
                     instafotoActual={instafotoActual}
                     notaId={notaId}
                     onInstafotoEliminada={() => setInstafotoActual(null)}
@@ -1303,7 +1321,7 @@ const FormMainResidente = () => {
                     notaId={notaId}
                     guardarComo="actualizada"
                     onClick={submitActualizada}
-                    disabled={isPosting}
+                    disabled={isPosting || subiendoVideo}
                   />
 
                   <BotonSubmitNota
@@ -1311,7 +1329,7 @@ const FormMainResidente = () => {
                     notaId={notaId}
                     guardarComo="cambios"
                     onClick={submitCambios}
-                    disabled={isPosting}
+                    disabled={isPosting || subiendoVideo}
                   />
                 </div>
 
