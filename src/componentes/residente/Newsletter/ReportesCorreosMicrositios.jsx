@@ -12,6 +12,7 @@ import PreviewCorreoModal from "../componentes/compFormularioMain/PreviewCorreoM
 import PreviewCorreoVendedorModal from "./PreviewCorreoVendedorModal";
 import EnviarPruebaModal from "./EnviarPruebaModal";
 import HistorialCorreosModal from "./HistorialCorreosModal";
+import CorreosCobranza from "./CorreosCobranza";
 import {
   IoMailOpen,
   IoSend,
@@ -306,6 +307,8 @@ const ReportesCorreosMicrositios = () => {
 
   return (
     <div className="max-w-dashboard mx-auto py-8 px-3">
+      <CorreosCobranza />
+
       {/* Encabezado */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
         <div>
